@@ -66,6 +66,18 @@ diffs-container {
   background-color: var(--diffs-modified-dark, #3b82f6);
 }
 
+/* Committed branch changes vs master/main use a softer, narrower bar so uncommitted local edits stand out. */
+[data-column-number][data-git-gutter-scope="branch"][data-git-gutter="added"]::after,
+[data-column-number][data-git-gutter-scope="branch"][data-git-gutter="modified"]::after {
+  width: 2px;
+  opacity: 0.45;
+}
+
+[data-column-number][data-git-gutter-scope="branch"][data-git-gutter="deleted"]::after,
+[data-column-number][data-git-gutter-scope="branch"][data-git-gutter="deleted-above"]::after {
+  opacity: 0.45;
+}
+
 [data-column-number][data-git-gutter="deleted"]::after {
   content: "";
   position: absolute;

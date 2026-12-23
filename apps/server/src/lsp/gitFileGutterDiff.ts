@@ -155,25 +155,36 @@ export async function resolveGitFileGutterDiff(
   if (tracked === null) {
     return {
       baseRef: base.label,
-      marks: await markEntireFileAdded(absoluteFilePath),
+      marks: (await markEntireFileAdded(absoluteFilePath)).map((mark) => ({
+        ...mark,
+        scope: "uncommitted" as const,
+      })),
     };
   }
 
-  const diffOutput = await execGit(fileDirectory, [
-    "diff",
-    "--unified=0",
-    "--no-color",
-    base.commit,
-    "--",
-    fileName,
+  const [branchDiffOutput, uncommittedDiffOutput] = await Promise.all([
+    execGit(fileDirectory, ["diff", "--unified=0", "--no-color", base.commit, "--", fileName]),
+    execGit(fileDirectory, ["diff", "--unified=0", "--no-color", "HEAD", "--", fileName]),
   ]);
-  if (diffOutput === null) {
-    return { baseRef: base.label, marks: [] };
+
+  const branchMarks = branchDiffOutput ? parseUnifiedZeroDiffMarks(branchDiffOutput) : [];
+  const uncommittedMarks = uncommittedDiffOutput
+    ? parseUnifiedZeroDiffMarks(uncommittedDiffOutput)
+    : [];
+
+  const mergedByLine = new Map<number, GitGutterLineMark>();
+  for (const mark of branchMarks) {
+    mergedByLine.set(mark.line, { ...mark, scope: "branch" });
   }
+  for (const mark of uncommittedMarks) {
+    mergedByLine.set(mark.line, { ...mark, scope: "uncommitted" });
+  }
+
+  const marks = Array.from(mergedByLine.values()).sort((left, right) => left.line - right.line);
 
   return {
     baseRef: base.label,
-    marks: parseUnifiedZeroDiffMarks(diffOutput),
+    marks,
   };
 }
 

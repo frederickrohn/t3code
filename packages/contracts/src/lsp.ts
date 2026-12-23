@@ -34,6 +34,7 @@ export type GitFileGutterDiffInput = typeof GitFileGutterDiffInput.Type;
 export const GitGutterLineMark = Schema.Struct({
   line: NonNegativeInt,
   kind: Schema.Literals(["added", "modified", "deleted", "deleted-above"]),
+  scope: Schema.optional(Schema.Literals(["uncommitted", "branch"])),
 });
 export type GitGutterLineMark = typeof GitGutterLineMark.Type;
 

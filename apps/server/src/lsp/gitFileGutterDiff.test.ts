@@ -106,25 +106,39 @@ describe("resolveGitFileGutterDiff", () => {
       relativePath: "app.ts",
     });
     expect(branchPlusUncommitted.marks).toEqual([
-      { line: 2, kind: "modified" },
-      { line: 6, kind: "added" },
+      { line: 2, kind: "modified", scope: "branch" },
+      { line: 6, kind: "added", scope: "uncommitted" },
     ]);
 
-    // 3. Reverting back to match master -> marks disappear.
+    // 3. Reverting working tree back to master while branch HEAD still has the commit -> shows uncommitted vs HEAD.
     await NodeFSP.writeFile(
       NodePath.join(repoDir, "app.ts"),
       "line1\nline2\nline3\nline4\nline5\n",
     );
-    const reverted = await resolveGitFileGutterDiff({ cwd: repoDir, relativePath: "app.ts" });
-    expect(reverted.marks).toEqual([]);
+    const revertedInWorkingTree = await resolveGitFileGutterDiff({
+      cwd: repoDir,
+      relativePath: "app.ts",
+    });
+    expect(revertedInWorkingTree.marks).toEqual([
+      { line: 2, kind: "modified", scope: "uncommitted" },
+    ]);
+
+    // 3b. Once committed back to match master -> all marks disappear.
+    await runGit(repoDir, ["add", "app.ts"]);
+    await runGit(repoDir, ["commit", "-m", "revert line2"]);
+    const revertedCommitted = await resolveGitFileGutterDiff({
+      cwd: repoDir,
+      relativePath: "app.ts",
+    });
+    expect(revertedCommitted.marks).toEqual([]);
 
     // 4. Untracked new file -> all lines marked added.
     await NodeFSP.writeFile(NodePath.join(repoDir, "new.ts"), "a\nb\nc\n");
     const untracked = await resolveGitFileGutterDiff({ cwd: repoDir, relativePath: "new.ts" });
     expect(untracked.marks).toEqual([
-      { line: 1, kind: "added" },
-      { line: 2, kind: "added" },
-      { line: 3, kind: "added" },
+      { line: 1, kind: "added", scope: "uncommitted" },
+      { line: 2, kind: "added", scope: "uncommitted" },
+      { line: 3, kind: "added", scope: "uncommitted" },
     ]);
 
     // 5. Gitignored file -> no marks.
@@ -138,6 +152,6 @@ describe("resolveGitFileGutterDiff", () => {
     // 6. Deleting line 1 -> deleted-above marker on line 1.
     await NodeFSP.writeFile(NodePath.join(repoDir, "app.ts"), "line2\nline3\nline4\nline5\n");
     const deletedTop = await resolveGitFileGutterDiff({ cwd: repoDir, relativePath: "app.ts" });
-    expect(deletedTop.marks).toEqual([{ line: 1, kind: "deleted-above" }]);
+    expect(deletedTop.marks).toEqual([{ line: 1, kind: "deleted-above", scope: "uncommitted" }]);
   });
 });

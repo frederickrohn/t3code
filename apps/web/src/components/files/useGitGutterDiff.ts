@@ -6,6 +6,7 @@ import { connectionAtomRuntime } from "~/connection/runtime";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 const GIT_GUTTER_ATTRIBUTE = "data-git-gutter";
+const GIT_GUTTER_SCOPE_ATTRIBUTE = "data-git-gutter-scope";
 
 const gitFileGutterDiffCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:git:file-gutter-diff",
@@ -14,17 +15,26 @@ const gitFileGutterDiffCommand = createEnvironmentRpcCommand(connectionAtomRunti
 
 function applyMarksToShadowRoot(
   root: ShadowRoot | HTMLElement,
-  marksByLine: ReadonlyMap<number, GitGutterLineMark["kind"]>,
+  marksByLine: ReadonlyMap<number, GitGutterLineMark>,
 ) {
   for (const element of root.querySelectorAll<HTMLElement>("[data-column-number]")) {
     const lineNumber = Number(element.dataset.columnNumber);
-    const kind = marksByLine.get(lineNumber);
-    if (kind) {
-      if (element.getAttribute(GIT_GUTTER_ATTRIBUTE) !== kind) {
-        element.setAttribute(GIT_GUTTER_ATTRIBUTE, kind);
+    const mark = marksByLine.get(lineNumber);
+    if (mark) {
+      if (element.getAttribute(GIT_GUTTER_ATTRIBUTE) !== mark.kind) {
+        element.setAttribute(GIT_GUTTER_ATTRIBUTE, mark.kind);
       }
-    } else if (element.hasAttribute(GIT_GUTTER_ATTRIBUTE)) {
-      element.removeAttribute(GIT_GUTTER_ATTRIBUTE);
+      const scope = mark.scope ?? "uncommitted";
+      if (element.getAttribute(GIT_GUTTER_SCOPE_ATTRIBUTE) !== scope) {
+        element.setAttribute(GIT_GUTTER_SCOPE_ATTRIBUTE, scope);
+      }
+    } else {
+      if (element.hasAttribute(GIT_GUTTER_ATTRIBUTE)) {
+        element.removeAttribute(GIT_GUTTER_ATTRIBUTE);
+      }
+      if (element.hasAttribute(GIT_GUTTER_SCOPE_ATTRIBUTE)) {
+        element.removeAttribute(GIT_GUTTER_SCOPE_ATTRIBUTE);
+      }
     }
   }
 }
@@ -49,7 +59,7 @@ export function useGitGutterDiff(options: {
     label: "git file gutter diff",
     reportFailure: false,
   });
-  const marksRef = useRef<Map<number, GitGutterLineMark["kind"]>>(new Map());
+  const marksRef = useRef<Map<number, GitGutterLineMark>>(new Map());
   const observedRef = useRef<Map<HTMLElement, ObservedContainer>>(new Map());
 
   const runRequest = useEffectEvent(
@@ -107,10 +117,10 @@ export function useGitGutterDiff(options: {
       void runRequest(environmentId, cwd, relativePath)
         .then((result) => {
           if (cancelled) return;
-          const nextMarks = new Map<number, GitGutterLineMark["kind"]>();
+          const nextMarks = new Map<number, GitGutterLineMark>();
           if (result._tag === "Success") {
             for (const mark of result.value.marks) {
-              nextMarks.set(mark.line, mark.kind);
+              nextMarks.set(mark.line, mark);
             }
           }
           marksRef.current = nextMarks;
