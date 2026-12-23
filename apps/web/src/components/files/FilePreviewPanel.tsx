@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   DownloadIcon,
   CopyIcon,
   CheckIcon,
@@ -2002,6 +2003,7 @@ function FilePreviewPanelContent({
     threadRef,
     cwd,
     relativePath,
+    currentLine: revealLine,
     enabled: Boolean(
       canReadFiles &&
       relativePath &&
@@ -2036,13 +2038,25 @@ function FilePreviewPanelContent({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
-          {goToDefinition.canGoBack ? (
-            <FileSurfaceAction
-              label={gt`Go back to previous location`}
-              onPress={goToDefinition.goBack}
-            >
-              <ArrowLeftIcon className="size-3.5" />
-            </FileSurfaceAction>
+          {goToDefinition.canGoBack || goToDefinition.canGoForward ? (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {goToDefinition.canGoBack ? (
+                <FileSurfaceAction
+                  label={gt`Go back to previous location`}
+                  onPress={goToDefinition.goBack}
+                >
+                  <ArrowLeftIcon className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+              {goToDefinition.canGoForward ? (
+                <FileSurfaceAction
+                  label={gt`Go forward to next location`}
+                  onPress={goToDefinition.goForward}
+                >
+                  <ArrowRightIcon className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+            </div>
           ) : null}
           <ScrollArea
             radius="none"
@@ -2225,6 +2239,8 @@ function FilePreviewPanelContent({
         )}
       >
         <div
+          onPointerDownCapture={goToDefinition.handlePointerOrMouseDownCapture}
+          onMouseDownCapture={goToDefinition.handlePointerOrMouseDownCapture}
           onClickCapture={goToDefinition.handleClickCapture}
           onMouseMoveCapture={goToDefinition.handleMouseMoveCapture}
           onMouseLeave={goToDefinition.handleMouseLeave}

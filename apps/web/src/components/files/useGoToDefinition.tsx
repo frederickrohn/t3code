@@ -113,8 +113,13 @@ interface NavigationHistoryEntry {
   readonly line: number;
 }
 
+interface ThreadNavigationHistory {
+  readonly back: NavigationHistoryEntry[];
+  readonly forward: NavigationHistoryEntry[];
+}
+
 const MAX_HISTORY_ENTRIES = 50;
-const navigationHistoryByThread = new Map<string, NavigationHistoryEntry[]>();
+const navigationHistoryByThread = new Map<string, ThreadNavigationHistory>();
 const historyListeners = new Set<() => void>();
 
 function notifyHistoryListeners() {
@@ -134,31 +139,59 @@ function threadHistoryKey(threadRef: ScopedThreadRef): string {
   return `${threadRef.environmentId}:${threadRef.threadId}`;
 }
 
-function pushHistoryEntry(threadRef: ScopedThreadRef, entry: NavigationHistoryEntry) {
+function readHistoryCounts(threadRef: ScopedThreadRef): string {
+  const history = navigationHistoryByThread.get(threadHistoryKey(threadRef));
+  return `${history?.back.length ?? 0}:${history?.forward.length ?? 0}`;
+}
+
+function pushBackEntry(threadRef: ScopedThreadRef, entry: NavigationHistoryEntry) {
   const key = threadHistoryKey(threadRef);
-  const stack = navigationHistoryByThread.get(key) ?? [];
-  const last = stack.at(-1);
+  const current = navigationHistoryByThread.get(key) ?? { back: [], forward: [] };
+  const last = current.back.at(-1);
   if (last && last.filePath === entry.filePath && last.line === entry.line) {
+    navigationHistoryByThread.set(key, { back: current.back, forward: [] });
+    notifyHistoryListeners();
     return;
   }
-  navigationHistoryByThread.set(key, [...stack, entry].slice(-MAX_HISTORY_ENTRIES));
+  navigationHistoryByThread.set(key, {
+    back: [...current.back, entry].slice(-MAX_HISTORY_ENTRIES),
+    forward: [],
+  });
   notifyHistoryListeners();
 }
 
-function popHistoryEntry(threadRef: ScopedThreadRef): NavigationHistoryEntry | undefined {
+function stepBackHistory(
+  threadRef: ScopedThreadRef,
+  currentEntry: NavigationHistoryEntry | null,
+): NavigationHistoryEntry | undefined {
   const key = threadHistoryKey(threadRef);
-  const stack = navigationHistoryByThread.get(key);
-  if (!stack || stack.length === 0) return undefined;
-  const entry = stack.pop();
-  if (stack.length === 0) {
-    navigationHistoryByThread.delete(key);
-  }
+  const current = navigationHistoryByThread.get(key);
+  if (!current || current.back.length === 0) return undefined;
+  const nextBack = [...current.back];
+  const target = nextBack.pop()!;
+  const nextForward = currentEntry
+    ? [...current.forward, currentEntry].slice(-MAX_HISTORY_ENTRIES)
+    : current.forward;
+  navigationHistoryByThread.set(key, { back: nextBack, forward: nextForward });
   notifyHistoryListeners();
-  return entry;
+  return target;
 }
 
-function historyLength(threadRef: ScopedThreadRef): number {
-  return navigationHistoryByThread.get(threadHistoryKey(threadRef))?.length ?? 0;
+function stepForwardHistory(
+  threadRef: ScopedThreadRef,
+  currentEntry: NavigationHistoryEntry | null,
+): NavigationHistoryEntry | undefined {
+  const key = threadHistoryKey(threadRef);
+  const current = navigationHistoryByThread.get(key);
+  if (!current || current.forward.length === 0) return undefined;
+  const nextForward = [...current.forward];
+  const target = nextForward.pop()!;
+  const nextBack = currentEntry
+    ? [...current.back, currentEntry].slice(-MAX_HISTORY_ENTRIES)
+    : current.back;
+  navigationHistoryByThread.set(key, { back: nextBack, forward: nextForward });
+  notifyHistoryListeners();
+  return target;
 }
 
 function isMacPlatform(): boolean {
@@ -315,9 +348,10 @@ export function useGoToDefinition(options: {
   readonly threadRef: ScopedThreadRef;
   readonly cwd: string;
   readonly relativePath: string | null;
+  readonly currentLine?: number | null;
   readonly enabled: boolean;
 }) {
-  const { environmentId, threadRef, cwd, relativePath, enabled } = options;
+  const { environmentId, threadRef, cwd, relativePath, currentLine, enabled } = options;
   const isActive = enabled && isSupportedLspFile(relativePath);
   const openFileLink = useContext(FileLinkOpenerContext);
   const requestDefinition = useAtomCommand(lspDefinitionCommand, {
@@ -332,11 +366,14 @@ export function useGoToDefinition(options: {
   const activeHighlightedTokenRef = useRef<HTMLElement | null>(null);
 
   const contextKey = `${threadRef.environmentId}:${threadRef.threadId}:${relativePath ?? ""}`;
-  const backCount = useSyncExternalStore(
+  const historyCounts = useSyncExternalStore(
     subscribeHistory,
-    () => historyLength(threadRef),
-    () => 0,
+    () => readHistoryCounts(threadRef),
+    () => "0:0",
   );
+  const [backCountText = "0", forwardCountText = "0"] = historyCounts.split(":");
+  const canGoBack = Number(backCountText) > 0;
+  const canGoForward = Number(forwardCountText) > 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard/blur listeners to toggle shadow DOM hover underline
   useEffect(() => {
@@ -374,7 +411,7 @@ export function useGoToDefinition(options: {
   const navigateToLocation = (location: LspDefinitionLocation, originLine: number) => {
     applyHighlightedToken(activeHighlightedTokenRef, null);
     if (relativePath !== null) {
-      pushHistoryEntry(threadRef, {
+      pushBackEntry(threadRef, {
         filePath: relativePath,
         line: originLine,
       });
@@ -384,10 +421,33 @@ export function useGoToDefinition(options: {
   };
 
   const goBack = () => {
-    const previous = popHistoryEntry(threadRef);
+    const currentEntry =
+      relativePath !== null ? { filePath: relativePath, line: currentLine ?? 1 } : null;
+    const previous = stepBackHistory(threadRef, currentEntry);
     if (!previous) return;
     setPickerState(null);
     openFileLink(threadRef, previous.filePath, previous.line);
+  };
+
+  const goForward = () => {
+    const currentEntry =
+      relativePath !== null ? { filePath: relativePath, line: currentLine ?? 1 } : null;
+    const next = stepForwardHistory(threadRef, currentEntry);
+    if (!next) return;
+    setPickerState(null);
+    openFileLink(threadRef, next.filePath, next.line);
+  };
+
+  // Prevent @pierre/diffs Editor from adding multi-cursor blinking carets on Cmd/Ctrl+mousedown.
+  const handlePointerOrMouseDownCapture = (event: MouseEvent<HTMLElement>) => {
+    if (!isActive || relativePath === null) return;
+    const isModifierClick = isMacPlatform()
+      ? event.metaKey && !event.ctrlKey && !event.altKey
+      : event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!isModifierClick || event.button !== 0) return;
+    if (!resolveLineAndColumnFromClick(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const handleMouseMoveCapture = (event: MouseEvent<HTMLElement>) => {
@@ -463,13 +523,16 @@ export function useGoToDefinition(options: {
 
   return {
     isResolving,
-    canGoBack: backCount > 0,
+    canGoBack,
+    canGoForward,
     goBack,
+    goForward,
     picker: visiblePicker,
     dismissPicker: () => setPickerState(null),
     selectPickerLocation: (location: LspDefinitionLocation) => {
       navigateToLocation(location, visiblePicker?.originLine ?? 1);
     },
+    handlePointerOrMouseDownCapture,
     handleMouseMoveCapture,
     handleMouseLeave,
     handleClickCapture,
