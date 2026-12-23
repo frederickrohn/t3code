@@ -2239,7 +2239,27 @@ function FilePreviewPanelContent({
         )}
       >
         <div
-          onPointerDownCapture={goToDefinition.handlePointerOrMouseDownCapture}
+          onPointerDownCapture={(event) => {
+            goToDefinition.handlePointerOrMouseDownCapture(event);
+            if (
+              !event.defaultPrevented &&
+              revealLine !== null &&
+              requestedPath !== null &&
+              attachment === undefined
+            ) {
+              for (const container of event.currentTarget.querySelectorAll("diffs-container")) {
+                const root = container.shadowRoot ?? container;
+                for (const element of root.querySelectorAll(`[${FILE_LINK_REVEAL_ATTRIBUTE}]`)) {
+                  element.removeAttribute(FILE_LINK_REVEAL_ATTRIBUTE);
+                }
+              }
+              if (!dialog) {
+                useRightPanelStore
+                  .getState()
+                  .settleFileReveal(threadRef, requestedPath, revealRequestId);
+              }
+            }
+          }}
           onMouseDownCapture={goToDefinition.handlePointerOrMouseDownCapture}
           onClickCapture={goToDefinition.handleClickCapture}
           onMouseMoveCapture={goToDefinition.handleMouseMoveCapture}
