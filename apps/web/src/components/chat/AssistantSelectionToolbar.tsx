@@ -68,6 +68,7 @@ export function AssistantSelectionToolbar({
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
+  const sideChatButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
@@ -78,6 +79,17 @@ export function AssistantSelectionToolbar({
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const toolbar = toolbarRef.current;
     if (!toolbar || event.isComposing || event.defaultPrevented) return;
+    const sideChatButton = sideChatButtonRef.current;
+    if (sideChatButton && !sideChatButton.disabled && !event.shiftKey && !event.altKey) {
+      const isMac = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+      const hasMod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (hasMod && event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        event.stopPropagation();
+        sideChatButton.click();
+        return;
+      }
+    }
     const citeButton = citeButtonRef.current;
     if (citeButton && !citeButton.disabled) {
       const context = getShortcutContext?.(event.target) ?? {
@@ -309,7 +321,14 @@ export function AssistantSelectionToolbar({
         </Button>
       ) : null}
       {onAskInSideChat ? (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
+        <Button
+          ref={sideChatButtonRef}
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={tooLong}
+          onClick={askInSideChat}
+        >
           <MessagesSquareIcon aria-hidden="true" />
           {gt`Ask in side chat`}
         </Button>

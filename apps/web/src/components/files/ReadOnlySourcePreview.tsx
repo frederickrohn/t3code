@@ -59,12 +59,13 @@ export default function ReadOnlySourcePreview(props: {
   /** Files with more lines than this render without highlighting; omitted keeps Pierre's limit. */
   readonly tokenizeMaxLength?: number;
   readonly onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
+  readonly onAskInSideChatSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
 }) {
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
   const wordWrap = props.wordWrap ?? defaultWordWrap;
-  const { text, onPostRender, onQuoteSelection } = props;
+  const { text, onPostRender, onQuoteSelection, onAskInSideChatSelection } = props;
   const wrapper = useRef<HTMLDivElement>(null);
   const [scrollContainer, setScrollContainer] = useState<HTMLElement | null>(null);
   const [selection] = useState(() => new SourceSelection());
@@ -232,6 +233,15 @@ export default function ReadOnlySourcePreview(props: {
             selection.clear();
             scrollContainer?.ownerDocument.defaultView?.getSelection()?.removeAllRanges();
           }}
+          {...(onAskInSideChatSelection
+            ? {
+                onAskInSideChat: (range) => {
+                  onAskInSideChatSelection({ ...range, contents: text });
+                  selection.clear();
+                  scrollContainer?.ownerDocument.defaultView?.getSelection()?.removeAllRanges();
+                },
+              }
+            : {})}
         />
       ) : null}
     </div>

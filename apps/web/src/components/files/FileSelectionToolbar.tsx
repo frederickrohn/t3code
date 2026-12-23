@@ -1,6 +1,6 @@
 import type { EditorSelection } from "@pierre/diffs/edit";
 import { useGT } from "gt-react";
-import { MessageCircleIcon, QuoteIcon } from "lucide-react";
+import { MessageCircleIcon, MessagesSquareIcon, QuoteIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -127,6 +127,7 @@ export function FileSelectionToolbar({
   resolveSelection,
   onQuote,
   onComment,
+  onAskInSideChat,
 }: {
   readonly container: HTMLElement | null;
   readonly disabled?: boolean;
@@ -136,6 +137,7 @@ export function FileSelectionToolbar({
   readonly resolveSelection: () => ResolvedFileSelection | null;
   readonly onQuote: (range: FileLineSelectionRange) => void;
   readonly onComment?: (range: FileLineSelectionRange) => void;
+  readonly onAskInSideChat?: (range: FileLineSelectionRange) => void;
 }) {
   const [activeSelection, setActiveSelection] = useState<ActiveFileSelection | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -218,6 +220,30 @@ export function FileSelectionToolbar({
     };
   }, [container, disabled, resetKey, view, watchKeyboard]);
 
+  const handleAskInSideChatShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!onAskInSideChat || event.isComposing || event.defaultPrevented) return;
+    if (event.key.toLowerCase() !== "l" || event.shiftKey || event.altKey) return;
+    const isMac = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+    const hasMod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+    if (!hasMod) return;
+    const range = readSelection()?.range;
+    if (!range) return;
+    event.preventDefault();
+    event.stopPropagation();
+    actionsRef.current?.cancel();
+    setActiveSelection(null);
+    onAskInSideChat(range);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document keydown for Cmd/Ctrl+L while a file selection toolbar is visible
+  useEffect(() => {
+    if (!selection || disabled || !onAskInSideChat) return;
+    view.document.addEventListener("keydown", handleAskInSideChatShortcut, true);
+    return () => {
+      view.document.removeEventListener("keydown", handleAskInSideChatShortcut, true);
+    };
+  }, [disabled, onAskInSideChat, selection, view]);
+
   if (!selection || disabled) return null;
 
   const dismiss = () => {
@@ -241,6 +267,12 @@ export function FileSelectionToolbar({
     const range = resolveSelection()?.range;
     dismiss();
     if (range) onComment?.(range);
+  };
+
+  const handleAskInSideChat = () => {
+    const range = resolveSelection()?.range;
+    dismiss();
+    if (range) onAskInSideChat?.(range);
   };
 
   return createPortal(
@@ -282,6 +314,18 @@ export function FileSelectionToolbar({
         >
           <MessageCircleIcon aria-hidden="true" />
           {gt({ context: "verb, adds a comment on selected code" })`Comment`}
+        </Button>
+      ) : null}
+      {onAskInSideChat ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={gt`Ask in side chat`}
+          onClick={handleAskInSideChat}
+        >
+          <MessagesSquareIcon aria-hidden="true" />
+          {gt`Ask in side chat`}
         </Button>
       ) : null}
     </div>,

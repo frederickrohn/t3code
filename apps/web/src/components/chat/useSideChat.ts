@@ -29,6 +29,7 @@ import { useRef } from "react";
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
@@ -46,8 +47,12 @@ export type SideChatMessage = Pick<
   readonly draftAttachments: ReadonlyArray<{ readonly id: string }>;
 };
 
-/** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+/** What a new side chat starts with: a message it sends, or a prompt/quote left unsent in its composer. */
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly reviewComment?: ReviewCommentContext;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -89,7 +94,7 @@ export function useSideChat(input: {
     content: SideChatStart,
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
-    const { message, draft } = content;
+    const { message, draft, reviewComment } = content;
     const { runtimeMode, modelSelection } = input.readSettings();
     const readShell = (targetThreadId: ThreadId) =>
       readThreadShell(scopeThreadRef(threadRef.environmentId, targetThreadId));
@@ -215,6 +220,7 @@ export function useSideChat(input: {
       const drafts = useComposerDraftStore.getState();
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
       if (draft !== undefined) drafts.setPrompt(targetRef, draft);
+      if (reviewComment !== undefined) drafts.addReviewComment(targetRef, reviewComment);
     }
     useRightPanelStore.getState().openThread(threadRef, targetThreadId);
     return true;
@@ -233,6 +239,11 @@ export function useSideChat(input: {
     openDraft: useStableCallback((draft: string) => {
       if (!input.threadRef || pendingRef.current) return false;
       void begin({ draft });
+      return true;
+    }),
+    openWithReviewComment: useStableCallback((reviewComment: ReviewCommentContext) => {
+      if (!input.threadRef || pendingRef.current) return false;
+      void begin({ reviewComment });
       return true;
     }),
   };

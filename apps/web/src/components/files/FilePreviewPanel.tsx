@@ -216,6 +216,7 @@ interface FilePreviewPanelProps {
   /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
   folderTrail: string | undefined;
   onPendingChange: (relativePath: string, pending: boolean) => void;
+  onAskInSideChat?: ((comment: ReviewCommentContext) => boolean) | undefined;
   selectedFilePending: boolean;
   workspaceMutationId: string | null;
 }
@@ -1042,6 +1043,7 @@ interface EditableFileSurfaceProps {
   wordWrap: boolean;
   onPostRender: FilePostRender;
   onPendingChange: (relativePath: string, pending: boolean) => void;
+  onAskInSideChat?: ((comment: ReviewCommentContext) => boolean) | undefined;
   onEditorChange: (editor: FileEditor | null) => void;
 }
 
@@ -1062,6 +1064,7 @@ function EditableFileSurface({
   wordWrap,
   onPostRender,
   onPendingChange,
+  onAskInSideChat,
   onEditorChange,
 }: EditableFileSurfaceProps) {
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -1352,6 +1355,21 @@ function EditableFileSurface({
     setSelectedRange(range);
     beginComment(range);
   };
+  const askSelectedRangeInSideChat = ({ startLine, endLine }: FileLineSelectionRange) => {
+    if (!onAskInSideChat) return;
+    onAskInSideChat(
+      buildFileReviewComment({
+        id: nextFileCommentId(),
+        filePath: relativePath,
+        startLine,
+        endLine,
+        text: "",
+        contents: currentContents(),
+      }),
+    );
+    editorRef.current?.setSelections([]);
+    surfaceRef.current?.ownerDocument.defaultView?.getSelection()?.removeAllRanges();
+  };
   const handleLineSelectionEnd = (range: SelectedLineRange | null) => {
     setSelectedRange(range);
     if (range) {
@@ -1464,6 +1482,7 @@ function EditableFileSurface({
           resolveSelection={resolveEditorSelection}
           onQuote={quoteSelectedRange}
           onComment={commentSelectedRange}
+          {...(onAskInSideChat ? { onAskInSideChat: askSelectedRangeInSideChat } : {})}
         />
       </div>
     </EditProvider>
@@ -1578,6 +1597,7 @@ function FilePreviewPanelContent({
   onNavigateFolder,
   folderTrail,
   onPendingChange,
+  onAskInSideChat,
   selectedFilePending,
   workspaceMutationId,
 }: FilePreviewPanelProps) {
@@ -1592,6 +1612,22 @@ function FilePreviewPanelContent({
   const quoteReadOnlySelection = (filePath: string, selection: ReadOnlySourceQuoteSelection) => {
     addReviewComment(
       composerDraftTarget,
+      buildFileReviewComment({
+        id: nextFileCommentId(),
+        filePath,
+        startLine: selection.startLine,
+        endLine: selection.endLine,
+        text: "",
+        contents: selection.contents,
+      }),
+    );
+  };
+  const askReadOnlySelectionInSideChat = (
+    filePath: string,
+    selection: ReadOnlySourceQuoteSelection,
+  ) => {
+    if (!onAskInSideChat) return;
+    onAskInSideChat(
       buildFileReviewComment({
         id: nextFileCommentId(),
         filePath,
@@ -2419,6 +2455,12 @@ function FilePreviewPanelContent({
                 onPostRender={fileLineReveal("codeView")}
                 wordWrap={wordWrap}
                 onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+                {...(onAskInSideChat
+                  ? {
+                      onAskInSideChatSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                        askReadOnlySelectionInSideChat(relativePath, selection),
+                    }
+                  : {})}
               />
             ) : (
               <DiffWorkerPoolProvider>
@@ -2435,6 +2477,7 @@ function FilePreviewPanelContent({
                   wordWrap={wordWrap}
                   onPostRender={fileLineReveal("virtualizer")}
                   onPendingChange={handlePendingChange}
+                  onAskInSideChat={onAskInSideChat}
                   onEditorChange={handleEditorChangeStable}
                 />
               </DiffWorkerPoolProvider>

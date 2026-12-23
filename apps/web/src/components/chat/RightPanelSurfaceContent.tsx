@@ -21,6 +21,7 @@ import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { lazyPanel } from "../../lib/lazyPanel";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
+import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   type FileTabMode,
   type RightPanelSurface,
@@ -76,6 +77,7 @@ interface RightPanelFileProps {
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
+  readonly onAskInSideChat?: ((comment: ReviewCommentContext) => boolean) | undefined;
 }
 
 interface RightPanelSurfaceContentProps {
@@ -243,6 +245,7 @@ function FilePanel(
       }
       folderTrail={surface.folderTrail}
       onPendingChange={files.onPendingChange}
+      onAskInSideChat={files.onAskInSideChat}
       selectedFilePending={surface.kind === "file" && files.pendingSurfaceIds.has(surface.id)}
       workspaceMutationId={shown ? props.workspaceMutationId : workspaceMutationId}
     />
