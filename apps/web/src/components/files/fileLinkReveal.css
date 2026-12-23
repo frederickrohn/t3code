@@ -45,3 +45,15 @@ diffs-container {
   text-decoration: underline !important;
   text-underline-offset: 2px;
 }
+
+[data-column-number][data-git-gutter="added"] {
+  box-shadow: inset -3px 0 0 #22c55e;
+}
+
+[data-column-number][data-git-gutter="modified"] {
+  box-shadow: inset -3px 0 0 #3b82f6;
+}
+
+[data-column-number][data-git-gutter="deleted"] {
+  box-shadow: inset 0 -2px 0 #ef4444;
+}

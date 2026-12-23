@@ -147,6 +147,7 @@ import {
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import { DefinitionPickerPopover, useGoToDefinition } from "./useGoToDefinition";
+import { useGitGutterDiff } from "./useGitGutterDiff";
 import {
   type FileLineSelectionRange,
   FileSelectionToolbar,
@@ -2016,6 +2017,31 @@ function FilePreviewPanelContent({
       !renderMermaid,
     ),
   });
+  const gitGutter = useGitGutterDiff({
+    environmentId,
+    cwd,
+    relativePath: isHostFile ? null : relativePath,
+    workspaceMutationId,
+    contentsRevision: file.data ? file.data.contents.length : 0,
+    enabled: Boolean(
+      canReadFiles &&
+      relativePath &&
+      !isHostFile &&
+      !attachment &&
+      !isFolder &&
+      !showsKeptDocument &&
+      file.data &&
+      !renderMarkdown &&
+      !renderTable &&
+      !renderMermaid,
+    ),
+  });
+  const handleSourcePostRender =
+    (scroller: "virtualizer" | "codeView"): FilePostRender =>
+    (fileContainer, instance, phase) => {
+      fileLineReveal(scroller)(fileContainer, instance, phase);
+      gitGutter.applyToContainer(fileContainer, phase);
+    };
 
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {
@@ -2488,7 +2514,7 @@ function FilePreviewPanelContent({
                 cwd={cwd}
                 name={relativePath}
                 text={file.data.contents}
-                onPostRender={fileLineReveal("codeView")}
+                onPostRender={handleSourcePostRender("codeView")}
                 wordWrap={wordWrap}
                 onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
                 {...(onAskInSideChat
@@ -2511,7 +2537,7 @@ function FilePreviewPanelContent({
                   resolvedTheme={resolvedTheme}
                   revealRequestId={revealRequestId}
                   wordWrap={wordWrap}
-                  onPostRender={fileLineReveal("virtualizer")}
+                  onPostRender={handleSourcePostRender("virtualizer")}
                   onPendingChange={handlePendingChange}
                   onAskInSideChat={onAskInSideChat}
                   onEditorChange={handleEditorChangeStable}

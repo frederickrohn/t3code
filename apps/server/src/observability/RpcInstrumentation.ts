@@ -232,6 +232,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.workspaceApproveLayoutCommands]: "workspace",
   [WS_METHODS.filesystemGetMetadata]: "workspace",
   [WS_METHODS.lspDefinition]: "workspace",
+  [WS_METHODS.gitFileGutterDiff]: "workspace",
   [WS_METHODS.agentSessionsScan]: "workspace",
   [WS_METHODS.agentSessionsImport]: "workspace",
   [WS_METHODS.assetsCreateUrl]: "workspace",

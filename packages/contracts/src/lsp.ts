@@ -24,3 +24,21 @@ export const LspDefinitionResult = Schema.Struct({
   locations: Schema.Array(LspDefinitionLocation),
 });
 export type LspDefinitionResult = typeof LspDefinitionResult.Type;
+
+export const GitFileGutterDiffInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(LSP_PATH_MAX_LENGTH)),
+  relativePath: TrimmedNonEmptyString.check(Schema.isMaxLength(LSP_PATH_MAX_LENGTH)),
+});
+export type GitFileGutterDiffInput = typeof GitFileGutterDiffInput.Type;
+
+export const GitGutterLineMark = Schema.Struct({
+  line: NonNegativeInt,
+  kind: Schema.Literals(["added", "modified", "deleted"]),
+});
+export type GitGutterLineMark = typeof GitGutterLineMark.Type;
+
+export const GitFileGutterDiffResult = Schema.Struct({
+  baseRef: Schema.optional(Schema.String),
+  marks: Schema.Array(GitGutterLineMark),
+});
+export type GitFileGutterDiffResult = typeof GitFileGutterDiffResult.Type;

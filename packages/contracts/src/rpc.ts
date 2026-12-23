@@ -115,7 +115,12 @@ import {
   FilesystemBrowseResult,
   FilesystemBrowseError,
 } from "./filesystem.ts";
-import { LspDefinitionInput, LspDefinitionResult } from "./lsp.ts";
+import {
+  GitFileGutterDiffInput,
+  GitFileGutterDiffResult,
+  LspDefinitionInput,
+  LspDefinitionResult,
+} from "./lsp.ts";
 import {
   WorkspaceFoldersError,
   TaskFolder,
@@ -567,6 +572,7 @@ export const WS_METHODS = {
   workspaceApproveLayoutCommands: "workspace.approveLayoutCommands",
   filesystemGetMetadata: "filesystem.getMetadata",
   lspDefinition: "lsp.definition",
+  gitFileGutterDiff: "git.fileGutterDiff",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
   assetsCreateUrl: "assets.createUrl",
@@ -1928,6 +1934,12 @@ const WsLspDefinitionRpc = Rpc.make(WS_METHODS.lspDefinition, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsGitFileGutterDiffRpc = Rpc.make(WS_METHODS.gitFileGutterDiff, {
+  payload: GitFileGutterDiffInput,
+  success: GitFileGutterDiffResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
@@ -2993,6 +3005,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkspaceApproveLayoutCommandsRpc,
   WsFilesystemGetMetadataRpc,
   WsLspDefinitionRpc,
+  WsGitFileGutterDiffRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
   WsAssetsCreateUrlRpc,
