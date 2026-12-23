@@ -280,6 +280,7 @@ import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalW
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
+import { getFileTraceStore, setActiveFileTraceStateDir } from "./lsp/FileTraceStore.ts";
 import { sharedLspManager } from "./lsp/LspManager.ts";
 import { getGitFileGutterDiff } from "./lsp/gitFileGutterDiff.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
@@ -3534,6 +3535,7 @@ const layerWsRpc = (
         const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
         const npmRelease = yield* NpmRelease.NpmRelease;
         const config = yield* ServerConfig.ServerConfig;
+        setActiveFileTraceStateDir(config.stateDir);
         const storageCleanup = yield* StorageCleanup.StorageCleanup;
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -4787,6 +4789,8 @@ const layerWsRpc = (
           [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
           [WS_METHODS.lspDefinition]: (input) => sharedLspManager.definition(input),
           [WS_METHODS.gitFileGutterDiff]: (input) => getGitFileGutterDiff(input),
+          [WS_METHODS.traceRecord]: (input) =>
+            Effect.sync(() => ({ recorded: getFileTraceStore(config.stateDir).record(input) })),
           [WS_METHODS.filesystemBrowse]: (input) =>
             workspaceEntries.browse(input).pipe(
               Effect.mapError(

@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  type FileTraceAction,
   type LspDefinitionLocation,
   type ScopedThreadRef,
   WS_METHODS,
@@ -10,6 +11,7 @@ import {
   type MouseEvent,
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -24,6 +26,11 @@ import { FileLinkOpenerContext } from "./fileLinkOpener";
 const lspDefinitionCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:lsp:definition",
   tag: WS_METHODS.lspDefinition,
+});
+
+const traceRecordCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:trace:record",
+  tag: WS_METHODS.traceRecord,
 });
 
 const SUPPORTED_LSP_EXTENSION_PATTERN = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|py|pyi)$/i;
@@ -324,6 +331,7 @@ export interface DefinitionPickerState {
   readonly kind: "definition" | "references";
   readonly contextKey: string;
   readonly originLine: number;
+  readonly symbol: string | undefined;
   readonly locations: ReadonlyArray<LspDefinitionLocation>;
 }
 
@@ -359,6 +367,54 @@ export function useGoToDefinition(options: {
     label: "go to definition",
     reportFailure: false,
   });
+  const recordTraceCommand = useAtomCommand(traceRecordCommand, {
+    label: "record file trace",
+    reportFailure: false,
+  });
+
+  const emitTrace = useEffectEvent(
+    (entry: {
+      readonly action: FileTraceAction;
+      readonly fromFile?: string;
+      readonly fromLine?: number;
+      readonly symbol?: string;
+      readonly toFile: string;
+      readonly toLine?: number;
+      readonly preview?: string;
+    }) => {
+      if (!cwd || !entry.toFile) return;
+      void recordTraceCommand({
+        environmentId,
+        input: {
+          threadId: threadRef.threadId,
+          cwd,
+          action: entry.action,
+          ...(entry.fromFile ? { fromFile: entry.fromFile } : {}),
+          ...(entry.fromLine !== undefined ? { fromLine: entry.fromLine } : {}),
+          ...(entry.symbol ? { symbol: entry.symbol.slice(0, 200) } : {}),
+          toFile: entry.toFile,
+          ...(entry.toLine !== undefined ? { toLine: entry.toLine } : {}),
+          ...(entry.preview ? { preview: entry.preview.slice(0, 240) } : {}),
+        },
+      }).catch(() => {
+        // Trace recording is best-effort and never blocks navigation.
+      });
+    },
+  );
+
+  const lastOpenedFileKeyRef = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records file open events to the local per-thread trace store
+  useEffect(() => {
+    if (!enabled || !relativePath || !cwd) return;
+    const openKey = `${threadRef.threadId}:${relativePath}:${currentLine ?? ""}`;
+    if (lastOpenedFileKeyRef.current === openKey) return;
+    lastOpenedFileKeyRef.current = openKey;
+    emitTrace({
+      action: "open-file",
+      toFile: relativePath,
+      ...(currentLine !== null && currentLine !== undefined ? { toLine: currentLine } : {}),
+    });
+  }, [currentLine, cwd, enabled, relativePath, threadRef.threadId]);
 
   const [isResolving, setIsResolving] = useState(false);
   const [pickerState, setPickerState] = useState<DefinitionPickerState | null>(null);
@@ -409,7 +465,12 @@ export function useGoToDefinition(options: {
     };
   }, [isActive]);
 
-  const navigateToLocation = (location: LspDefinitionLocation, originLine: number) => {
+  const navigateToLocation = (
+    location: LspDefinitionLocation,
+    originLine: number,
+    action: "go-to-definition" | "go-to-references" = "go-to-definition",
+    symbol?: string,
+  ) => {
     applyHighlightedToken(activeHighlightedTokenRef, null);
     if (relativePath !== null) {
       pushBackEntry(threadRef, {
@@ -417,6 +478,14 @@ export function useGoToDefinition(options: {
         line: originLine,
       });
     }
+    emitTrace({
+      action,
+      ...(relativePath !== null ? { fromFile: relativePath, fromLine: originLine } : {}),
+      ...(symbol ? { symbol } : {}),
+      toFile: location.filePath,
+      toLine: location.line,
+      ...(location.preview ? { preview: location.preview } : {}),
+    });
     setPickerState(null);
     openFileLink(threadRef, location.filePath, location.line);
   };
@@ -426,6 +495,12 @@ export function useGoToDefinition(options: {
       relativePath !== null ? { filePath: relativePath, line: currentLine ?? 1 } : null;
     const previous = stepBackHistory(threadRef, currentEntry);
     if (!previous) return;
+    emitTrace({
+      action: "back",
+      ...(currentEntry ? { fromFile: currentEntry.filePath, fromLine: currentEntry.line } : {}),
+      toFile: previous.filePath,
+      toLine: previous.line,
+    });
     setPickerState(null);
     openFileLink(threadRef, previous.filePath, previous.line);
   };
@@ -435,6 +510,12 @@ export function useGoToDefinition(options: {
       relativePath !== null ? { filePath: relativePath, line: currentLine ?? 1 } : null;
     const next = stepForwardHistory(threadRef, currentEntry);
     if (!next) return;
+    emitTrace({
+      action: "forward",
+      ...(currentEntry ? { fromFile: currentEntry.filePath, fromLine: currentEntry.line } : {}),
+      toFile: next.filePath,
+      toLine: next.line,
+    });
     setPickerState(null);
     openFileLink(threadRef, next.filePath, next.line);
   };
@@ -475,6 +556,8 @@ export function useGoToDefinition(options: {
 
     const position = resolveLineAndColumnFromClick(event);
     if (!position) return;
+    const clickedToken = findClickableTokenFromEvent(event);
+    const clickedSymbol = clickedToken?.textContent?.trim() || undefined;
 
     event.preventDefault();
     event.stopPropagation();
@@ -502,7 +585,7 @@ export function useGoToDefinition(options: {
         const kind = result.value.kind ?? "definition";
         if (locations.length === 0) return;
         if (kind === "definition" && locations.length === 1) {
-          navigateToLocation(locations[0]!, position.line);
+          navigateToLocation(locations[0]!, position.line, "go-to-definition", clickedSymbol);
           return;
         }
         setPickerState({
@@ -511,6 +594,7 @@ export function useGoToDefinition(options: {
           kind,
           contextKey,
           originLine: position.line,
+          symbol: clickedSymbol,
           locations,
         });
       })
@@ -533,7 +617,12 @@ export function useGoToDefinition(options: {
     picker: visiblePicker,
     dismissPicker: () => setPickerState(null),
     selectPickerLocation: (location: LspDefinitionLocation) => {
-      navigateToLocation(location, visiblePicker?.originLine ?? 1);
+      navigateToLocation(
+        location,
+        visiblePicker?.originLine ?? 1,
+        visiblePicker?.kind === "references" ? "go-to-references" : "go-to-definition",
+        visiblePicker?.symbol,
+      );
     },
     handlePointerOrMouseDownCapture,
     handleMouseMoveCapture,

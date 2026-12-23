@@ -33,7 +33,20 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import type { McpInvocationScope, McpThreadInvocationScope } from "./McpInvocationContext.ts";
+import { validateSameRepoWorktreeTarget } from "../lsp/sameRepoWorktreeGuard.ts";
 import { dispatchFailure, unavailable } from "./threadAccess.ts";
+
+export interface WorktreeMcpAttachInput {
+  readonly path: string;
+  readonly continuationPrompt?: string | undefined;
+}
+
+export interface WorktreeMcpAttachResult {
+  readonly attached: boolean;
+  readonly worktreePath: string;
+  readonly branch: string | null;
+  readonly projectWorkspaceRoot: string;
+}
 
 export class WorktreeMcpService extends Context.Service<
   WorktreeMcpService,
@@ -43,6 +56,11 @@ export class WorktreeMcpService extends Context.Service<
       input: WorktreeMcpHandoffInput,
       activeRunId: RunId | null,
     ) => Effect.Effect<WorktreeMcpHandoffResult, WorktreeMcpFailure>;
+    readonly attach: (
+      scope: McpInvocationScope,
+      input: WorktreeMcpAttachInput,
+      activeRunId: RunId | null,
+    ) => Effect.Effect<WorktreeMcpAttachResult, WorktreeMcpFailure>;
     readonly status: (
       scope: McpInvocationScope,
     ) => Effect.Effect<WorktreeMcpStatusResult, WorktreeMcpFailure>;
@@ -582,7 +600,85 @@ const make = Effect.gen(function* () {
     return yield* gitWorkflow.listRefs({ ...refs, cwd: workspaceRoot });
   });
 
-  return WorktreeMcpService.of({ handoff, status, listRefs });
+  const attach: WorktreeMcpService["Service"]["attach"] = Effect.fn("WorktreeMcpService.attach")(
+    function* (scope, input, activeRunId) {
+      const threadScope = yield* requireThreadScope(scope);
+      const projection = yield* loadThread(threadScope);
+      if (projection.thread.archivedAt !== null) {
+        return yield* failure(
+          "invalid_request",
+          `Thread '${threadScope.thread.threadId}' is archived and cannot switch worktrees.`,
+        );
+      }
+      const project = yield* loadProject(threadScope, projection.thread.projectId);
+      const validation = yield* Effect.promise(() =>
+        validateSameRepoWorktreeTarget({
+          projectRoot: project.workspaceRoot,
+          targetPath: input.path,
+        }),
+      );
+      if (!validation.ok) {
+        return yield* failure("invalid_request", validation.reason);
+      }
+
+      const nextWorktreePath = validation.isMainCheckout ? null : validation.resolvedTargetPath;
+      const checkedOutBranch = yield* gitWorkflow
+        .currentBranch(validation.resolvedTargetPath)
+        .pipe(Effect.orElseSucceed(() => null));
+      const ids = yield* handoffIds(threadScope);
+      const resumeRunId = activeRunId;
+
+      yield* threadManagement
+        .dispatch({
+          type: "thread.metadata.update",
+          commandId: ids.commandId,
+          threadId: threadScope.thread.threadId,
+          branch: checkedOutBranch,
+          worktreePath: nextWorktreePath,
+          expectedWorktreePath: projection.thread.worktreePath,
+          ...(input.continuationPrompt !== undefined
+            ? {
+                continuation: {
+                  messageId: ids.continuationMessageId,
+                  text: input.continuationPrompt,
+                },
+              }
+            : resumeRunId === null
+              ? {}
+              : { continuation: { messageId: ids.continuationMessageId, resumeRunId } }),
+        })
+        .pipe(
+          Effect.catchCause((cause) => {
+            if (Cause.hasInterruptsOnly(cause)) {
+              return Effect.failCause(cause as Cause.Cause<never>);
+            }
+            const error = Cause.findErrorOption(cause);
+            const reason = Option.isSome(error)
+              ? dispatchFailure(error.value).message
+              : unavailable().message;
+            return Effect.fail(
+              failure(
+                "operation_failed",
+                `Unable to switch the thread to that worktree: ${reason}`,
+              ),
+            );
+          }),
+        );
+
+      yield* vcsStatusBroadcaster
+        .refreshAfterCheckout(validation.resolvedTargetPath)
+        .pipe(Effect.ignoreCause({ log: true }));
+
+      return {
+        attached: nextWorktreePath !== null,
+        worktreePath: validation.resolvedTargetPath,
+        branch: checkedOutBranch,
+        projectWorkspaceRoot: project.workspaceRoot,
+      };
+    },
+  );
+
+  return WorktreeMcpService.of({ handoff, attach, status, listRefs });
 });
 
 export const layer: Layer.Layer<

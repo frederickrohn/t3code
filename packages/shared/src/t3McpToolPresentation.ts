@@ -273,7 +273,12 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Hand off", "Handing off", "Handed off", "thread to a git worktree"],
     "worktree-handoff",
   ),
+  t3_worktree_attach: tool(
+    ["Attach", "Attaching", "Attached", "thread to an existing git worktree"],
+    "worktree-handoff",
+  ),
   t3_worktree_status: tool(["Get", "Getting", "Got", "thread worktree status"], "worktree-status"),
+  t3_file_trace_history: tool(["Read", "Reading", "Read", "file trace history"], "worktree-status"),
   preview_status: tool(["Get", "Getting", "Got", "preview browser status"], "browser", "browser"),
   preview_open: tool(
     ["Open", "Opening", "Opened", "a page in the preview browser"],

@@ -116,6 +116,8 @@ import {
   FilesystemBrowseError,
 } from "./filesystem.ts";
 import {
+  FileTraceRecordInput,
+  FileTraceRecordResult,
   GitFileGutterDiffInput,
   GitFileGutterDiffResult,
   LspDefinitionInput,
@@ -573,6 +575,7 @@ export const WS_METHODS = {
   filesystemGetMetadata: "filesystem.getMetadata",
   lspDefinition: "lsp.definition",
   gitFileGutterDiff: "git.fileGutterDiff",
+  traceRecord: "trace.record",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
   assetsCreateUrl: "assets.createUrl",
@@ -1940,6 +1943,12 @@ const WsGitFileGutterDiffRpc = Rpc.make(WS_METHODS.gitFileGutterDiff, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsTraceRecordRpc = Rpc.make(WS_METHODS.traceRecord, {
+  payload: FileTraceRecordInput,
+  success: FileTraceRecordResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
@@ -3006,6 +3015,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsFilesystemGetMetadataRpc,
   WsLspDefinitionRpc,
   WsGitFileGutterDiffRpc,
+  WsTraceRecordRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
   WsAssetsCreateUrlRpc,

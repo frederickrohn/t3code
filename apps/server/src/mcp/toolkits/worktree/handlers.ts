@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as WorktreeMcpService from "../../WorktreeMcpService.ts";
+import { getFileTraceStore } from "../../../lsp/FileTraceStore.ts";
 import { WorktreeToolkit } from "./tools.ts";
 
 const handlers = {
@@ -46,11 +47,34 @@ const handlers = {
       return yield* service.handoff(scope, input, activeRunId);
     }),
   ),
+  t3_worktree_attach: McpToolAccess.actsAsCaller((input, activeRunId) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* WorktreeMcpService.WorktreeMcpService;
+      return yield* service.attach(scope, input, activeRunId);
+    }),
+  ),
   t3_worktree_status: McpToolAccess.readsAsCaller(() =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* WorktreeMcpService.WorktreeMcpService;
       return yield* service.status(scope);
+    }),
+  ),
+  t3_file_trace_history: McpToolAccess.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      if (scope.thread === undefined) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "File trace history requires a T3 thread context.",
+        });
+      }
+      const events = getFileTraceStore().list(scope.thread.threadId, input.limit);
+      return {
+        threadId: scope.thread.threadId,
+        events,
+      };
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof WorktreeToolkit.tools>;

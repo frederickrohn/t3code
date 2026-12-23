@@ -2,6 +2,7 @@ import type {
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
 } from "@t3tools/contracts";
+import { getFileTraceStore } from "../lsp/FileTraceStore.ts";
 import type {
   ActiveThreadListEntry,
   ProjectionRecordField,
@@ -937,6 +938,15 @@ const make = Effect.gen(function* () {
       Effect.andThen(assertDispatchTargetEnabled(command)),
       Effect.andThen(orchestrator.dispatch(command)),
     );
+    if (
+      command.type === "thread.settle" ||
+      command.type === "thread.archive" ||
+      command.type === "thread.delete"
+    ) {
+      return result.pipe(
+        Effect.tap(() => Effect.sync(() => getFileTraceStore().clearThread(command.threadId))),
+      );
+    }
     if (!observe || command.type !== "thread.visit" || !command.opened) return result;
     return result.pipe(
       Effect.map((response) => {

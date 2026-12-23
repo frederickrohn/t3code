@@ -217,6 +217,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.filesystemGetMetadata]: AuthFilesystemReadScope,
   [WS_METHODS.lspDefinition]: AuthFilesystemReadScope,
   [WS_METHODS.gitFileGutterDiff]: AuthFilesystemReadScope,
+  [WS_METHODS.traceRecord]: AuthFilesystemReadScope,
   [WS_METHODS.agentSessionsScan]: AuthOrchestrationReadScope,
   [WS_METHODS.agentSessionsImport]: AuthOrchestrationOperateScope,
   [WS_METHODS.assetsCreateUrl]: AuthOrchestrationReadScope,
