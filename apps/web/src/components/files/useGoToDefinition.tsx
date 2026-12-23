@@ -1,0 +1,370 @@
+import {
+  type EnvironmentId,
+  type LspDefinitionLocation,
+  type ScopedThreadRef,
+  WS_METHODS,
+} from "@t3tools/contracts";
+import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import { T, Var } from "gt-react";
+import {
+  type MouseEvent,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import { connectionAtomRuntime } from "~/connection/runtime";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { useAtomCommand } from "~/state/use-atom-command";
+
+import { FileLinkOpenerContext } from "./fileLinkOpener";
+
+const lspDefinitionCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:lsp:definition",
+  tag: WS_METHODS.lspDefinition,
+});
+
+interface NavigationHistoryEntry {
+  readonly filePath: string;
+  readonly line: number;
+}
+
+const MAX_HISTORY_ENTRIES = 50;
+const navigationHistoryByThread = new Map<string, NavigationHistoryEntry[]>();
+const historyListeners = new Set<() => void>();
+
+function notifyHistoryListeners() {
+  for (const listener of historyListeners) {
+    listener();
+  }
+}
+
+function subscribeHistory(listener: () => void): () => void {
+  historyListeners.add(listener);
+  return () => {
+    historyListeners.delete(listener);
+  };
+}
+
+function threadHistoryKey(threadRef: ScopedThreadRef): string {
+  return `${threadRef.environmentId}:${threadRef.threadId}`;
+}
+
+function pushHistoryEntry(threadRef: ScopedThreadRef, entry: NavigationHistoryEntry) {
+  const key = threadHistoryKey(threadRef);
+  const stack = navigationHistoryByThread.get(key) ?? [];
+  const last = stack.at(-1);
+  if (last && last.filePath === entry.filePath && last.line === entry.line) {
+    return;
+  }
+  navigationHistoryByThread.set(key, [...stack, entry].slice(-MAX_HISTORY_ENTRIES));
+  notifyHistoryListeners();
+}
+
+function popHistoryEntry(threadRef: ScopedThreadRef): NavigationHistoryEntry | undefined {
+  const key = threadHistoryKey(threadRef);
+  const stack = navigationHistoryByThread.get(key);
+  if (!stack || stack.length === 0) return undefined;
+  const entry = stack.pop();
+  if (stack.length === 0) {
+    navigationHistoryByThread.delete(key);
+  }
+  notifyHistoryListeners();
+  return entry;
+}
+
+function historyLength(threadRef: ScopedThreadRef): number {
+  return navigationHistoryByThread.get(threadHistoryKey(threadRef))?.length ?? 0;
+}
+
+function isMacPlatform(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+}
+
+interface CaretPositionLike {
+  readonly offsetNode: Node | null;
+  readonly offset: number;
+}
+
+type DocumentWithCaretPosition = Document & {
+  caretPositionFromPoint?: (
+    x: number,
+    y: number,
+    options?: { readonly shadowRoots?: ReadonlyArray<ShadowRoot> },
+  ) => CaretPositionLike | null;
+};
+
+function resolveLineAndColumnFromClick(
+  event: MouseEvent<HTMLElement>,
+): { readonly line: number; readonly column: number } | null {
+  const path = event.nativeEvent.composedPath();
+  let row: HTMLElement | null = null;
+  let shadowRoot: ShadowRoot | null = null;
+  let deepestElementInRow: HTMLElement | null = null;
+
+  for (const node of path) {
+    if (isElementOfAnyWindow(node)) {
+      if (node.matches("[data-column-number]")) {
+        return null;
+      }
+      if (!row && node.matches("[data-line]")) {
+        row = node as HTMLElement;
+      } else if (!row && !deepestElementInRow) {
+        deepestElementInRow = node as HTMLElement;
+      }
+    } else if (node instanceof ShadowRoot && !shadowRoot) {
+      shadowRoot = node;
+    }
+  }
+
+  if (!row) return null;
+  const line = Number(row.dataset.line);
+  if (!Number.isInteger(line) || line < 1) return null;
+
+  const doc = row.ownerDocument as DocumentWithCaretPosition;
+
+  // Primary path: pierce shadow DOM with caretPositionFromPoint for exact character column.
+  if (typeof doc.caretPositionFromPoint === "function") {
+    try {
+      const caret = shadowRoot
+        ? doc.caretPositionFromPoint(event.clientX, event.clientY, { shadowRoots: [shadowRoot] })
+        : doc.caretPositionFromPoint(event.clientX, event.clientY);
+      if (caret?.offsetNode && row.contains(caret.offsetNode)) {
+        const range = doc.createRange();
+        range.setStart(row, 0);
+        range.setEnd(caret.offsetNode, caret.offset);
+        return { line, column: range.toString().length + 1 };
+      }
+    } catch {
+      // Fall through to token-span fallback.
+    }
+  }
+
+  // Fallback: measure offset to the clicked syntax token span inside the row.
+  if (deepestElementInRow && row.contains(deepestElementInRow)) {
+    const range = doc.createRange();
+    range.setStart(row, 0);
+    range.setEnd(deepestElementInRow, 0);
+    const tokenStart = range.toString().length;
+    const tokenText = deepestElementInRow.textContent ?? "";
+    const rect = deepestElementInRow.getBoundingClientRect();
+    let offsetWithinToken = 0;
+    if (rect.width > 0 && tokenText.length > 1) {
+      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      offsetWithinToken = Math.min(tokenText.length - 1, Math.floor(ratio * tokenText.length));
+    }
+    return { line, column: tokenStart + offsetWithinToken + 1 };
+  }
+
+  return null;
+}
+
+export interface DefinitionPickerState {
+  readonly x: number;
+  readonly y: number;
+  readonly contextKey: string;
+  readonly originLine: number;
+  readonly locations: ReadonlyArray<LspDefinitionLocation>;
+}
+
+export function useGoToDefinition(options: {
+  readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
+  readonly cwd: string;
+  readonly relativePath: string | null;
+  readonly enabled: boolean;
+}) {
+  const { environmentId, threadRef, cwd, relativePath, enabled } = options;
+  const openFileLink = useContext(FileLinkOpenerContext);
+  const requestDefinition = useAtomCommand(lspDefinitionCommand, {
+    label: "go to definition",
+    reportFailure: false,
+  });
+
+  const [isResolving, setIsResolving] = useState(false);
+  const [isModifierKeyDown, setIsModifierKeyDown] = useState(false);
+  const [pickerState, setPickerState] = useState<DefinitionPickerState | null>(null);
+  const requestIdRef = useRef(0);
+
+  const contextKey = `${threadRef.environmentId}:${threadRef.threadId}:${relativePath ?? ""}`;
+  const backCount = useSyncExternalStore(
+    subscribeHistory,
+    () => historyLength(threadRef),
+    () => 0,
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard/blur listeners while active
+  useEffect(() => {
+    if (!enabled) return;
+    const useMeta = isMacPlatform();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (useMeta ? event.key === "Meta" : event.key === "Control") {
+        setIsModifierKeyDown(true);
+      }
+      if (event.key === "Escape") {
+        setPickerState(null);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (useMeta ? event.key === "Meta" : event.key === "Control") {
+        setIsModifierKeyDown(false);
+      }
+    };
+    const onBlur = () => setIsModifierKeyDown(false);
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [enabled]);
+
+  const navigateToLocation = (location: LspDefinitionLocation, originLine: number) => {
+    if (relativePath !== null) {
+      pushHistoryEntry(threadRef, {
+        filePath: relativePath,
+        line: originLine,
+      });
+    }
+    setPickerState(null);
+    openFileLink(threadRef, location.filePath, location.line);
+  };
+
+  const goBack = () => {
+    const previous = popHistoryEntry(threadRef);
+    if (!previous) return;
+    setPickerState(null);
+    openFileLink(threadRef, previous.filePath, previous.line);
+  };
+
+  const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
+    if (!enabled || relativePath === null) return;
+    const isModifierClick = isMacPlatform()
+      ? event.metaKey && !event.ctrlKey && !event.altKey
+      : event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!isModifierClick || event.button !== 0) return;
+
+    const position = resolveLineAndColumnFromClick(event);
+    if (!position) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const clickX = event.clientX;
+    const clickY = event.clientY;
+    const currentRequestId = ++requestIdRef.current;
+    setIsResolving(true);
+    setPickerState(null);
+
+    void requestDefinition({
+      environmentId,
+      input: {
+        cwd,
+        relativePath,
+        line: position.line,
+        column: position.column,
+      },
+    })
+      .then((result) => {
+        if (requestIdRef.current !== currentRequestId) return;
+        setIsResolving(false);
+        if (result._tag !== "Success") return;
+        const locations = result.value.locations;
+        if (locations.length === 0) return;
+        if (locations.length === 1) {
+          navigateToLocation(locations[0]!, position.line);
+          return;
+        }
+        setPickerState({
+          x: clickX,
+          y: clickY,
+          contextKey,
+          originLine: position.line,
+          locations,
+        });
+      })
+      .catch(() => {
+        if (requestIdRef.current === currentRequestId) {
+          setIsResolving(false);
+        }
+      });
+  };
+
+  const visiblePicker =
+    pickerState !== null && pickerState.contextKey === contextKey ? pickerState : null;
+
+  return {
+    isResolving,
+    isModifierHeld: enabled && isModifierKeyDown,
+    canGoBack: backCount > 0,
+    goBack,
+    picker: visiblePicker,
+    dismissPicker: () => setPickerState(null),
+    selectPickerLocation: (location: LspDefinitionLocation) => {
+      navigateToLocation(location, visiblePicker?.originLine ?? 1);
+    },
+    handleClickCapture,
+  };
+}
+
+export function DefinitionPickerPopover(props: {
+  readonly picker: DefinitionPickerState;
+  readonly onSelect: (location: LspDefinitionLocation) => void;
+  readonly onDismiss: () => void;
+}) {
+  const { picker, onSelect, onDismiss } = props;
+  const clampedLeft =
+    typeof window !== "undefined"
+      ? Math.min(picker.x, Math.max(12, window.innerWidth - 420))
+      : picker.x;
+  const clampedTop =
+    typeof window !== "undefined"
+      ? Math.min(picker.y + 8, Math.max(12, window.innerHeight - 260))
+      : picker.y + 8;
+
+  return (
+    <div
+      className="fixed inset-0 z-50"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onDismiss();
+        }
+      }}
+    >
+      <div
+        role="menu"
+        style={{ left: clampedLeft, top: clampedTop }}
+        className="fixed max-h-60 w-96 overflow-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+      >
+        <div className="px-2 py-1 text-2xs font-medium text-muted-foreground">
+          <T>
+            Go to Definition (<Var>{picker.locations.length}</Var>)
+          </T>
+        </div>
+        {picker.locations.map((location) => (
+          <button
+            key={`${location.filePath}:${location.line}:${location.column}`}
+            type="button"
+            className="flex w-full flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
+            onClick={() => onSelect(location)}
+          >
+            <span className="truncate font-mono text-2xs font-medium">
+              {location.filePath}:{location.line}
+            </span>
+            {location.preview ? (
+              <span className="truncate font-mono text-2xs text-muted-foreground">
+                {location.preview}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

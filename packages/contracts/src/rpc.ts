@@ -115,6 +115,7 @@ import {
   FilesystemBrowseResult,
   FilesystemBrowseError,
 } from "./filesystem.ts";
+import { LspDefinitionInput, LspDefinitionResult } from "./lsp.ts";
 import {
   WorkspaceFoldersError,
   TaskFolder,
@@ -565,6 +566,7 @@ export const WS_METHODS = {
   workspaceLayoutCommands: "workspace.layoutCommands",
   workspaceApproveLayoutCommands: "workspace.approveLayoutCommands",
   filesystemGetMetadata: "filesystem.getMetadata",
+  lspDefinition: "lsp.definition",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
   assetsCreateUrl: "assets.createUrl",
@@ -1920,6 +1922,12 @@ const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsLspDefinitionRpc = Rpc.make(WS_METHODS.lspDefinition, {
+  payload: LspDefinitionInput,
+  success: LspDefinitionResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
@@ -2984,6 +2992,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkspaceLayoutCommandsRpc,
   WsWorkspaceApproveLayoutCommandsRpc,
   WsFilesystemGetMetadataRpc,
+  WsLspDefinitionRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
   WsAssetsCreateUrlRpc,

@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
+  ArrowLeftIcon,
   DownloadIcon,
   CopyIcon,
   CheckIcon,
@@ -144,6 +145,7 @@ import {
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
+import { DefinitionPickerPopover, useGoToDefinition } from "./useGoToDefinition";
 import {
   type FileLineSelectionRange,
   FileSelectionToolbar,
@@ -1957,6 +1959,26 @@ function FilePreviewPanelContent({
     })();
   };
 
+  const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
+  const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
+  const goToDefinition = useGoToDefinition({
+    environmentId,
+    threadRef,
+    cwd,
+    relativePath,
+    enabled: Boolean(
+      canReadFiles &&
+      relativePath &&
+      !attachment &&
+      !isFolder &&
+      !showsKeptDocument &&
+      file.data &&
+      !renderMarkdown &&
+      !renderTable &&
+      !renderMermaid,
+    ),
+  });
+
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {
       return (
@@ -1974,12 +1996,18 @@ function FilePreviewPanelContent({
   }
 
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
-  const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
-  const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+          {goToDefinition.canGoBack ? (
+            <FileSurfaceAction
+              label={gt`Go back to previous location`}
+              onPress={goToDefinition.goBack}
+            >
+              <ArrowLeftIcon className="size-3.5" />
+            </FileSurfaceAction>
+          ) : null}
           <ScrollArea
             radius="none"
             ref={breadcrumbRef}
@@ -2161,6 +2189,14 @@ function FilePreviewPanelContent({
         )}
       >
         <div
+          onClickCapture={goToDefinition.handleClickCapture}
+          style={
+            goToDefinition.isResolving
+              ? { cursor: "progress" }
+              : goToDefinition.isModifierHeld
+                ? { cursor: "pointer" }
+                : undefined
+          }
           className={cn(
             "min-w-0 flex-1 flex-col overflow-hidden",
             previewPath
@@ -2450,6 +2486,13 @@ function FilePreviewPanelContent({
           </FileExplorerPane>
         ) : null}
       </div>
+      {goToDefinition.picker ? (
+        <DefinitionPickerPopover
+          picker={goToDefinition.picker}
+          onSelect={goToDefinition.selectPickerLocation}
+          onDismiss={goToDefinition.dismissPicker}
+        />
+      ) : null}
     </div>
   );
 }
