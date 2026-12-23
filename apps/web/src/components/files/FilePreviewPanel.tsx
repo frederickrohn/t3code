@@ -2190,13 +2190,9 @@ function FilePreviewPanelContent({
       >
         <div
           onClickCapture={goToDefinition.handleClickCapture}
-          style={
-            goToDefinition.isResolving
-              ? { cursor: "progress" }
-              : goToDefinition.isModifierHeld
-                ? { cursor: "pointer" }
-                : undefined
-          }
+          onMouseMoveCapture={goToDefinition.handleMouseMoveCapture}
+          onMouseLeave={goToDefinition.handleMouseLeave}
+          style={goToDefinition.isResolving ? { cursor: "progress" } : undefined}
           className={cn(
             "min-w-0 flex-1 flex-col overflow-hidden",
             previewPath

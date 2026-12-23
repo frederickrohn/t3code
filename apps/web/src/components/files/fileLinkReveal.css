@@ -39,3 +39,9 @@ diffs-container {
   ) !important;
   color: var(--diffs-selection-number-fg) !important;
 }
+
+[data-lsp-link-token] {
+  cursor: pointer !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}

@@ -26,6 +26,88 @@ const lspDefinitionCommand = createEnvironmentRpcCommand(connectionAtomRuntime, 
   tag: WS_METHODS.lspDefinition,
 });
 
+const SUPPORTED_LSP_EXTENSION_PATTERN = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|py|pyi)$/i;
+const IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const QUOTED_MODULE_PATTERN = /^["'][^"']+["']$/;
+
+const NON_CLICKABLE_KEYWORDS = new Set([
+  "abstract",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "case",
+  "catch",
+  "class",
+  "const",
+  "continue",
+  "declare",
+  "def",
+  "default",
+  "del",
+  "delete",
+  "do",
+  "elif",
+  "else",
+  "enum",
+  "except",
+  "export",
+  "extends",
+  "false",
+  "False",
+  "finally",
+  "for",
+  "from",
+  "function",
+  "global",
+  "if",
+  "implements",
+  "import",
+  "in",
+  "instanceof",
+  "interface",
+  "is",
+  "keyof",
+  "lambda",
+  "let",
+  "namespace",
+  "new",
+  "None",
+  "nonlocal",
+  "not",
+  "null",
+  "of",
+  "or",
+  "override",
+  "pass",
+  "private",
+  "protected",
+  "public",
+  "raise",
+  "readonly",
+  "return",
+  "satisfies",
+  "self",
+  "static",
+  "super",
+  "switch",
+  "this",
+  "throw",
+  "true",
+  "True",
+  "try",
+  "type",
+  "typeof",
+  "undefined",
+  "var",
+  "void",
+  "while",
+  "with",
+  "yield",
+]);
+
 interface NavigationHistoryEntry {
   readonly filePath: string;
   readonly line: number;
@@ -82,6 +164,47 @@ function historyLength(threadRef: ScopedThreadRef): number {
 function isMacPlatform(): boolean {
   if (typeof navigator === "undefined") return false;
   return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+}
+
+function isSupportedLspFile(relativePath: string | null): boolean {
+  return relativePath !== null && SUPPORTED_LSP_EXTENSION_PATTERN.test(relativePath);
+}
+
+function findClickableTokenFromEvent(event: MouseEvent<HTMLElement>): HTMLElement | null {
+  const path = event.nativeEvent.composedPath();
+  let row: HTMLElement | null = null;
+  let deepestSpan: HTMLElement | null = null;
+
+  for (const node of path) {
+    if (!isElementOfAnyWindow(node)) continue;
+    if (node.matches("[data-column-number]")) {
+      return null;
+    }
+    if (!row && node.matches("[data-line]")) {
+      row = node as HTMLElement;
+      break;
+    }
+    if (!deepestSpan && node.tagName === "SPAN") {
+      deepestSpan = node as HTMLElement;
+    }
+  }
+
+  if (!row || !deepestSpan || !row.contains(deepestSpan)) return null;
+  const text = (deepestSpan.textContent ?? "").trim();
+  if (!text) return null;
+
+  if (IDENTIFIER_PATTERN.test(text) && !NON_CLICKABLE_KEYWORDS.has(text)) {
+    return deepestSpan;
+  }
+
+  if (QUOTED_MODULE_PATTERN.test(text)) {
+    const lineText = row.textContent ?? "";
+    if (/\b(?:import|from|export|require)\b/.test(lineText)) {
+      return deepestSpan;
+    }
+  }
+
+  return null;
 }
 
 interface CaretPositionLike {
@@ -170,6 +293,23 @@ export interface DefinitionPickerState {
   readonly locations: ReadonlyArray<LspDefinitionLocation>;
 }
 
+function applyHighlightedToken(
+  activeRef: { current: HTMLElement | null },
+  next: HTMLElement | null,
+) {
+  const previous = activeRef.current;
+  if (previous === next) return;
+  if (previous) {
+    previous.removeAttribute("data-lsp-link-token");
+  }
+  if (next && next.isConnected) {
+    next.setAttribute("data-lsp-link-token", "true");
+    activeRef.current = next;
+  } else {
+    activeRef.current = null;
+  }
+}
+
 export function useGoToDefinition(options: {
   readonly environmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
@@ -178,6 +318,7 @@ export function useGoToDefinition(options: {
   readonly enabled: boolean;
 }) {
   const { environmentId, threadRef, cwd, relativePath, enabled } = options;
+  const isActive = enabled && isSupportedLspFile(relativePath);
   const openFileLink = useContext(FileLinkOpenerContext);
   const requestDefinition = useAtomCommand(lspDefinitionCommand, {
     label: "go to definition",
@@ -185,9 +326,10 @@ export function useGoToDefinition(options: {
   });
 
   const [isResolving, setIsResolving] = useState(false);
-  const [isModifierKeyDown, setIsModifierKeyDown] = useState(false);
   const [pickerState, setPickerState] = useState<DefinitionPickerState | null>(null);
   const requestIdRef = useRef(0);
+  const lastHoveredTokenRef = useRef<HTMLElement | null>(null);
+  const activeHighlightedTokenRef = useRef<HTMLElement | null>(null);
 
   const contextKey = `${threadRef.environmentId}:${threadRef.threadId}:${relativePath ?? ""}`;
   const backCount = useSyncExternalStore(
@@ -196,13 +338,16 @@ export function useGoToDefinition(options: {
     () => 0,
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard/blur listeners while active
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard/blur listeners to toggle shadow DOM hover underline
   useEffect(() => {
-    if (!enabled) return;
+    if (!isActive) {
+      applyHighlightedToken(activeHighlightedTokenRef, null);
+      return;
+    }
     const useMeta = isMacPlatform();
     const onKeyDown = (event: KeyboardEvent) => {
       if (useMeta ? event.key === "Meta" : event.key === "Control") {
-        setIsModifierKeyDown(true);
+        applyHighlightedToken(activeHighlightedTokenRef, lastHoveredTokenRef.current);
       }
       if (event.key === "Escape") {
         setPickerState(null);
@@ -210,10 +355,10 @@ export function useGoToDefinition(options: {
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (useMeta ? event.key === "Meta" : event.key === "Control") {
-        setIsModifierKeyDown(false);
+        applyHighlightedToken(activeHighlightedTokenRef, null);
       }
     };
-    const onBlur = () => setIsModifierKeyDown(false);
+    const onBlur = () => applyHighlightedToken(activeHighlightedTokenRef, null);
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -222,10 +367,12 @@ export function useGoToDefinition(options: {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      applyHighlightedToken(activeHighlightedTokenRef, null);
     };
-  }, [enabled]);
+  }, [isActive]);
 
   const navigateToLocation = (location: LspDefinitionLocation, originLine: number) => {
+    applyHighlightedToken(activeHighlightedTokenRef, null);
     if (relativePath !== null) {
       pushHistoryEntry(threadRef, {
         filePath: relativePath,
@@ -243,8 +390,23 @@ export function useGoToDefinition(options: {
     openFileLink(threadRef, previous.filePath, previous.line);
   };
 
+  const handleMouseMoveCapture = (event: MouseEvent<HTMLElement>) => {
+    if (!isActive) return;
+    const token = findClickableTokenFromEvent(event);
+    lastHoveredTokenRef.current = token;
+    const isModifierHeld = isMacPlatform()
+      ? event.metaKey && !event.ctrlKey && !event.altKey
+      : event.ctrlKey && !event.metaKey && !event.altKey;
+    applyHighlightedToken(activeHighlightedTokenRef, isModifierHeld ? token : null);
+  };
+
+  const handleMouseLeave = () => {
+    lastHoveredTokenRef.current = null;
+    applyHighlightedToken(activeHighlightedTokenRef, null);
+  };
+
   const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
-    if (!enabled || relativePath === null) return;
+    if (!isActive || relativePath === null) return;
     const isModifierClick = isMacPlatform()
       ? event.metaKey && !event.ctrlKey && !event.altKey
       : event.ctrlKey && !event.metaKey && !event.altKey;
@@ -301,7 +463,6 @@ export function useGoToDefinition(options: {
 
   return {
     isResolving,
-    isModifierHeld: enabled && isModifierKeyDown,
     canGoBack: backCount > 0,
     goBack,
     picker: visiblePicker,
@@ -309,6 +470,8 @@ export function useGoToDefinition(options: {
     selectPickerLocation: (location: LspDefinitionLocation) => {
       navigateToLocation(location, visiblePicker?.originLine ?? 1);
     },
+    handleMouseMoveCapture,
+    handleMouseLeave,
     handleClickCapture,
   };
 }
