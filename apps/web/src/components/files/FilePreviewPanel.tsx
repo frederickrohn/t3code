@@ -2022,7 +2022,8 @@ function FilePreviewPanelContent({
     cwd,
     relativePath: isHostFile ? null : relativePath,
     workspaceMutationId,
-    contentsRevision: file.data ? file.data.contents.length : 0,
+    contents: file.data?.contents ?? "",
+    pendingSave: selectedFilePending,
     enabled: Boolean(
       canReadFiles &&
       relativePath &&

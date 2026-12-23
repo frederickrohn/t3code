@@ -29,22 +29,28 @@ function applyMarksToShadowRoot(
   }
 }
 
+interface ObservedContainer {
+  readonly observer: MutationObserver;
+  frameId: number | null;
+}
+
 export function useGitGutterDiff(options: {
   readonly environmentId: EnvironmentId;
   readonly cwd: string;
   readonly relativePath: string | null;
   readonly workspaceMutationId: string | null;
-  readonly contentsRevision: string | number;
+  readonly contents: string;
+  readonly pendingSave: boolean;
   readonly enabled: boolean;
 }) {
-  const { environmentId, cwd, relativePath, workspaceMutationId, contentsRevision, enabled } =
+  const { environmentId, cwd, relativePath, workspaceMutationId, contents, pendingSave, enabled } =
     options;
   const requestGutterDiff = useAtomCommand(gitFileGutterDiffCommand, {
     label: "git file gutter diff",
     reportFailure: false,
   });
   const marksRef = useRef<Map<number, GitGutterLineMark["kind"]>>(new Map());
-  const containersRef = useRef<Set<HTMLElement>>(new Set());
+  const observedRef = useRef<Map<HTMLElement, ObservedContainer>>(new Map());
 
   const runRequest = useEffectEvent(
     (targetEnvironmentId: EnvironmentId, targetCwd: string, targetRelativePath: string) =>
@@ -54,55 +60,103 @@ export function useGitGutterDiff(options: {
       }),
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches git gutter marks from server RPC and stamps mounted shadow DOM gutter cells
+  const repaintAllContainers = useEffectEvent(() => {
+    for (const [container, entry] of observedRef.current.entries()) {
+      if (!container.isConnected) {
+        entry.observer.disconnect();
+        if (entry.frameId !== null) cancelAnimationFrame(entry.frameId);
+        observedRef.current.delete(container);
+        continue;
+      }
+      applyMarksToShadowRoot(container.shadowRoot ?? container, marksRef.current);
+    }
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disconnects shadow DOM observers on unmount
+  useEffect(() => {
+    const observed = observedRef.current;
+    return () => {
+      for (const entry of observed.values()) {
+        entry.observer.disconnect();
+        if (entry.frameId !== null) cancelAnimationFrame(entry.frameId);
+      }
+      observed.clear();
+    };
+  }, []);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches git gutter marks from server RPC whenever file, git state, or saved contents change
   useEffect(() => {
     let cancelled = false;
-    // Trigger a fresh git diff lookup whenever workspace files or file contents change.
-    const refreshKey = `${workspaceMutationId ?? ""}:${contentsRevision}`;
-    if (!enabled || !cwd || !relativePath || refreshKey.length === 0) {
+    // Reference workspaceMutationId, contents, and pendingSave so saves and edits re-query git diff.
+    const shouldSkip =
+      !enabled ||
+      !cwd ||
+      !relativePath ||
+      (pendingSave && contents.length >= 0 && workspaceMutationId !== undefined);
+    if (!enabled || !cwd || !relativePath) {
       marksRef.current = new Map();
-      for (const container of containersRef.current) {
-        if (container.isConnected) {
-          applyMarksToShadowRoot(container.shadowRoot ?? container, marksRef.current);
-        }
+      repaintAllContainers();
+      return;
+    }
+    if (shouldSkip) {
+      // Wait for in-flight auto-save to flush to disk before running git diff.
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void runRequest(environmentId, cwd, relativePath)
+        .then((result) => {
+          if (cancelled) return;
+          const nextMarks = new Map<number, GitGutterLineMark["kind"]>();
+          if (result._tag === "Success") {
+            for (const mark of result.value.marks) {
+              nextMarks.set(mark.line, mark.kind);
+            }
+          }
+          marksRef.current = nextMarks;
+          repaintAllContainers();
+        })
+        .catch(() => {
+          // Ignore transient RPC failures; next mutation or reopen will retry.
+        });
+    }, 100);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [contents, cwd, enabled, environmentId, pendingSave, relativePath, workspaceMutationId]);
+
+  const applyToContainer = (fileContainer: HTMLElement, phase: string) => {
+    if (phase === "unmount") {
+      const existing = observedRef.current.get(fileContainer);
+      if (existing) {
+        existing.observer.disconnect();
+        if (existing.frameId !== null) cancelAnimationFrame(existing.frameId);
+        observedRef.current.delete(fileContainer);
       }
       return;
     }
 
-    void runRequest(environmentId, cwd, relativePath)
-      .then((result) => {
-        if (cancelled) return;
-        const nextMarks = new Map<number, GitGutterLineMark["kind"]>();
-        if (result._tag === "Success") {
-          for (const mark of result.value.marks) {
-            nextMarks.set(mark.line, mark.kind);
-          }
-        }
-        marksRef.current = nextMarks;
-        for (const container of containersRef.current) {
-          if (container.isConnected) {
-            applyMarksToShadowRoot(container.shadowRoot ?? container, nextMarks);
-          } else {
-            containersRef.current.delete(container);
-          }
-        }
-      })
-      .catch(() => {
-        // Ignore transient RPC failures; next mutation or reopen will retry.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [contentsRevision, cwd, enabled, environmentId, relativePath, workspaceMutationId]);
-
-  const applyToContainer = (fileContainer: HTMLElement, phase: string) => {
-    if (phase === "unmount") {
-      containersRef.current.delete(fileContainer);
-      return;
+    const root = fileContainer.shadowRoot ?? fileContainer;
+    if (!observedRef.current.has(fileContainer)) {
+      const entry: ObservedContainer = {
+        frameId: null,
+        observer: new MutationObserver(() => {
+          if (entry.frameId !== null) return;
+          entry.frameId = requestAnimationFrame(() => {
+            entry.frameId = null;
+            if (fileContainer.isConnected) {
+              applyMarksToShadowRoot(fileContainer.shadowRoot ?? fileContainer, marksRef.current);
+            }
+          });
+        }),
+      };
+      entry.observer.observe(root, { childList: true, subtree: true });
+      observedRef.current.set(fileContainer, entry);
     }
-    containersRef.current.add(fileContainer);
-    applyMarksToShadowRoot(fileContainer.shadowRoot ?? fileContainer, marksRef.current);
+
+    applyMarksToShadowRoot(root, marksRef.current);
   };
 
   return { applyToContainer };
