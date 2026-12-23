@@ -43,6 +43,7 @@ interface LspSession {
   lastUsedAt: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
   definition(filePath: string, line: number, column: number): Promise<RawDefinitionLocation[]>;
+  references(filePath: string, line: number, column: number): Promise<RawDefinitionLocation[]>;
   dispose(): void;
 }
 
@@ -419,6 +420,46 @@ class TsServerSession implements LspSession {
     return results;
   }
 
+  async references(
+    filePath: string,
+    line: number,
+    column: number,
+  ): Promise<RawDefinitionLocation[]> {
+    this.lastUsedAt = Date.now();
+    await this.#ensureFileOpen(filePath);
+    const body = (await this.#sendRequest("references", {
+      file: filePath,
+      line,
+      offset: column,
+    })) as
+      | {
+          refs?: ReadonlyArray<{
+            file?: string;
+            isDefinition?: boolean;
+            start?: { line?: number; offset?: number };
+          }>;
+        }
+      | undefined;
+
+    const references = body?.refs ?? [];
+    const results: RawDefinitionLocation[] = [];
+    for (const reference of references) {
+      if (reference.isDefinition) continue;
+      if (
+        typeof reference.file === "string" &&
+        typeof reference.start?.line === "number" &&
+        typeof reference.start?.offset === "number"
+      ) {
+        results.push({
+          filePath: reference.file,
+          line: reference.start.line,
+          column: reference.start.offset,
+        });
+      }
+    }
+    return results;
+  }
+
   dispose() {
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
@@ -631,6 +672,45 @@ class JsonRpcLspSession implements LspSession {
     return locations;
   }
 
+  async references(
+    filePath: string,
+    line: number,
+    column: number,
+  ): Promise<RawDefinitionLocation[]> {
+    this.lastUsedAt = Date.now();
+    await this.#ready;
+    await this.#ensureFileOpen(filePath);
+
+    const uri = NodeURL.pathToFileURL(filePath).href;
+    const result = await this.#sendRequest("textDocument/references", {
+      textDocument: { uri },
+      position: {
+        line: Math.max(0, line - 1),
+        character: Math.max(0, column - 1),
+      },
+      context: { includeDeclaration: false },
+    });
+
+    if (!Array.isArray(result)) return [];
+    const locations: RawDefinitionLocation[] = [];
+    for (const item of result) {
+      if (typeof item !== "object" || item === null) continue;
+      const record = item as Record<string, unknown>;
+      const targetUri = typeof record.uri === "string" ? record.uri : null;
+      const range = record.range as { start?: { line?: number; character?: number } } | undefined;
+      if (!targetUri || !targetUri.startsWith("file://")) continue;
+      const startLine = range?.start?.line;
+      const startCharacter = range?.start?.character;
+      if (typeof startLine !== "number" || typeof startCharacter !== "number") continue;
+      locations.push({
+        filePath: NodeURL.fileURLToPath(targetUri),
+        line: startLine + 1,
+        column: startCharacter + 1,
+      });
+    }
+    return locations;
+  }
+
   dispose() {
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
@@ -778,7 +858,37 @@ export class LspManager {
           location.line === input.line
         ),
     );
-    const finalLocations = nonSelf.length > 0 ? nonSelf : deduped;
+
+    let kind: "definition" | "references" = "definition";
+    let finalLocations = nonSelf.length > 0 ? nonSelf : deduped;
+
+    // When clicking directly on a definition itself, fall back to finding its callers/references.
+    if (nonSelf.length === 0 && deduped.length > 0) {
+      try {
+        const rawReferences = await session.references(targetFilePath, input.line, input.column);
+        const refSeen = new Set<string>();
+        const dedupedReferences: RawDefinitionLocation[] = [];
+        for (const reference of rawReferences) {
+          if (
+            NodePath.resolve(reference.filePath) === NodePath.resolve(targetFilePath) &&
+            reference.line === input.line
+          ) {
+            continue;
+          }
+          const refKey = `${NodePath.resolve(reference.filePath)}:${reference.line}:${reference.column}`;
+          if (refSeen.has(refKey)) continue;
+          refSeen.add(refKey);
+          dedupedReferences.push(reference);
+          if (dedupedReferences.length >= 50) break;
+        }
+        if (dedupedReferences.length > 0) {
+          kind = "references";
+          finalLocations = dedupedReferences;
+        }
+      } catch {
+        // Keep the definition result if references lookup fails.
+      }
+    }
 
     const locations: LspDefinitionLocation[] = await Promise.all(
       finalLocations.map(async (location) => {
@@ -792,7 +902,7 @@ export class LspManager {
       }),
     );
 
-    return { locations };
+    return { kind, locations };
   }
 
   definition(input: LspDefinitionInput): Effect.Effect<LspDefinitionResult> {

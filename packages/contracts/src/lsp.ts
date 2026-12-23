@@ -20,6 +20,7 @@ export const LspDefinitionLocation = Schema.Struct({
 export type LspDefinitionLocation = typeof LspDefinitionLocation.Type;
 
 export const LspDefinitionResult = Schema.Struct({
+  kind: Schema.optional(Schema.Literals(["definition", "references"])),
   locations: Schema.Array(LspDefinitionLocation),
 });
 export type LspDefinitionResult = typeof LspDefinitionResult.Type;

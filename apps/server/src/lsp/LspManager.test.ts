@@ -56,6 +56,16 @@ describe("LspManager", () => {
     expect(result.locations[0]?.filePath).toBe("math.ts");
     expect(result.locations[0]?.line).toBe(1);
     expect(result.locations[0]?.preview).toContain("export function addNumbers");
+
+    // Clicking on the definition itself returns callers/references.
+    const references = await manager.resolveDefinition({
+      cwd: tempDir,
+      relativePath: "math.ts",
+      line: 1,
+      column: 18,
+    });
+    expect(references.kind).toBe("references");
+    expect(references.locations.some((location) => location.filePath === "index.ts")).toBe(true);
   });
 
   it("resolves cross-file Python definitions via Pyright LSP", async () => {
@@ -86,5 +96,15 @@ describe("LspManager", () => {
     expect(result.locations[0]?.filePath).toBe("helper.py");
     expect(result.locations[0]?.line).toBe(1);
     expect(result.locations[0]?.preview).toContain("def greet_user");
+
+    // Clicking on the definition itself returns callers/references.
+    const references = await manager.resolveDefinition({
+      cwd: tempDir,
+      relativePath: "helper.py",
+      line: 1,
+      column: 6,
+    });
+    expect(references.kind).toBe("references");
+    expect(references.locations.some((location) => location.filePath === "main.py")).toBe(true);
   });
 });

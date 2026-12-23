@@ -321,6 +321,7 @@ function resolveLineAndColumnFromClick(
 export interface DefinitionPickerState {
   readonly x: number;
   readonly y: number;
+  readonly kind: "definition" | "references";
   readonly contextKey: string;
   readonly originLine: number;
   readonly locations: ReadonlyArray<LspDefinitionLocation>;
@@ -498,14 +499,16 @@ export function useGoToDefinition(options: {
         setIsResolving(false);
         if (result._tag !== "Success") return;
         const locations = result.value.locations;
+        const kind = result.value.kind ?? "definition";
         if (locations.length === 0) return;
-        if (locations.length === 1) {
+        if (kind === "definition" && locations.length === 1) {
           navigateToLocation(locations[0]!, position.line);
           return;
         }
         setPickerState({
           x: clickX,
           y: clickY,
+          kind,
           contextKey,
           originLine: position.line,
           locations,
@@ -569,9 +572,15 @@ export function DefinitionPickerPopover(props: {
         className="fixed max-h-60 w-96 overflow-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
       >
         <div className="px-2 py-1 text-2xs font-medium text-muted-foreground">
-          <T>
-            Go to Definition (<Var>{picker.locations.length}</Var>)
-          </T>
+          {picker.kind === "references" ? (
+            <T>
+              References (<Var>{picker.locations.length}</Var>)
+            </T>
+          ) : (
+            <T>
+              Go to Definition (<Var>{picker.locations.length}</Var>)
+            </T>
+          )}
         </div>
         {picker.locations.map((location) => (
           <button
