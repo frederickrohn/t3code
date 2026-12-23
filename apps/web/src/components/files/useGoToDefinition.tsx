@@ -514,7 +514,7 @@ export function DefinitionPickerPopover(props: {
           <button
             key={`${location.filePath}:${location.line}:${location.column}`}
             type="button"
-            className="flex w-full flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
+            className="flex w-full cursor-pointer flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
             onClick={() => onSelect(location)}
           >
             <span className="truncate font-mono text-2xs font-medium">

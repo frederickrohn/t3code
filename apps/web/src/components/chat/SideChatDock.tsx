@@ -191,7 +191,7 @@ export function SideChatDockPanel(props: {
               >
                 <button
                   type="button"
-                  className="truncate text-left"
+                  className="cursor-pointer truncate text-left"
                   onClick={() => activateDockedSideChat(parentRef, tab.id)}
                 >
                   {tab.label}
@@ -199,7 +199,7 @@ export function SideChatDockPanel(props: {
                 <button
                   type="button"
                   aria-label={gt`Close side chat tab`}
-                  className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={(event) => {
                     event.stopPropagation();
                     closeDockedSideChat(parentRef, tab.id);
@@ -213,7 +213,7 @@ export function SideChatDockPanel(props: {
         </div>
         <button
           type="button"
-          className="shrink-0 rounded px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
           onClick={() => closeDockedSideChat(parentRef, activeTab.id)}
           aria-label={gt`Close side chat`}
         >
