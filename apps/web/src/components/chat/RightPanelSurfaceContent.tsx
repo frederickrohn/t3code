@@ -12,9 +12,10 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
+import { SideChatDockPanel } from "./SideChatDock";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
@@ -168,41 +169,50 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
       };
     })
     .toSorted((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0));
+  const containerRef = useRef<HTMLDivElement>(null);
   return (
-    <>
-      <SelectedSurface key="selected" {...props} />
-      {panels.map(({ panel, attachment, key }) => {
-        const shown = panel.id === surface?.id;
-        return (
-          // The wrapper is there for every file panel, shown or not, so keeping a document
-          // never moves the selected tab's subtree.
-          <div
-            key={key}
-            data-right-panel-kept-surface
-            inert={!shown}
-            className={
-              shown
-                ? "contents"
-                : // Same box as when shown: a viewer that measured zero would lay out again.
-                  "pointer-events-none invisible absolute inset-0 flex flex-col overflow-hidden"
-            }
-          >
-            <Suspense fallback={null}>
-              <FilePanel
-                {...props}
-                surface={panel}
-                shown={shown}
-                keptDocumentPaths={
-                  attachment
-                    ? undefined
-                    : keptWorkspace.map((candidate) => candidate.relativePath).toSorted()
-                }
-              />
-            </Suspense>
-          </div>
-        );
-      })}
-    </>
+    <div ref={containerRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <SelectedSurface key="selected" {...props} />
+        {panels.map(({ panel, attachment, key }) => {
+          const shown = panel.id === surface?.id;
+          return (
+            // The wrapper is there for every file panel, shown or not, so keeping a document
+            // never moves the selected tab's subtree.
+            <div
+              key={key}
+              data-right-panel-kept-surface
+              inert={!shown}
+              className={
+                shown
+                  ? "contents"
+                  : // Same box as when shown: a viewer that measured zero would lay out again.
+                    "pointer-events-none invisible absolute inset-0 flex flex-col overflow-hidden"
+              }
+            >
+              <Suspense fallback={null}>
+                <FilePanel
+                  {...props}
+                  surface={panel}
+                  shown={shown}
+                  keptDocumentPaths={
+                    attachment
+                      ? undefined
+                      : keptWorkspace.map((candidate) => candidate.relativePath).toSorted()
+                  }
+                />
+              </Suspense>
+            </div>
+          );
+        })}
+      </div>
+      <SideChatDockPanel
+        parentRef={props.threadRef}
+        parentPanel={props.sideChatParentPanel}
+        containerRef={containerRef}
+        onOpenInMainView={props.onOpenInMainView}
+      />
+    </div>
   );
 }
 

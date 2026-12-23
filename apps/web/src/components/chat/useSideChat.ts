@@ -8,7 +8,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
 import {
   type AtomCommandResult,
@@ -32,6 +32,7 @@ import { useComposerDraftStore } from "../../composerDraftStore";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { hasDockedSideChats, openDockedSideChat } from "./SideChatDock";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -52,6 +53,7 @@ type SideChatStart = {
   readonly message?: SideChatMessage;
   readonly draft?: string;
   readonly reviewComment?: ReviewCommentContext;
+  readonly dockLabel?: string;
 };
 
 /**
@@ -94,7 +96,7 @@ export function useSideChat(input: {
     content: SideChatStart,
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
-    const { message, draft, reviewComment } = content;
+    const { message, draft, reviewComment, dockLabel } = content;
     const { runtimeMode, modelSelection } = input.readSettings();
     const readShell = (targetThreadId: ThreadId) =>
       readThreadShell(scopeThreadRef(threadRef.environmentId, targetThreadId));
@@ -222,7 +224,11 @@ export function useSideChat(input: {
       if (draft !== undefined) drafts.setPrompt(targetRef, draft);
       if (reviewComment !== undefined) drafts.addReviewComment(targetRef, reviewComment);
     }
-    useRightPanelStore.getState().openThread(threadRef, targetThreadId);
+    if (dockLabel !== undefined) {
+      openDockedSideChat(threadRef, targetThreadId, dockLabel);
+    } else {
+      useRightPanelStore.getState().openThread(threadRef, targetThreadId);
+    }
     return true;
   };
   const begin = async (content: SideChatStart) => {
@@ -238,12 +244,27 @@ export function useSideChat(input: {
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
     openDraft: useStableCallback((draft: string) => {
       if (!input.threadRef || pendingRef.current) return false;
-      void begin({ draft });
+      const key = scopedThreadKey(input.threadRef);
+      const store = useRightPanelStore.getState();
+      const panel = store.byThreadKey[key];
+      const visibility = store.threadPanelVisibilityByThreadKey[key];
+      const activeSurface = panel?.surfaces.find((surface) => surface.id === panel.activeSurfaceId);
+      const panelVisible = visibility?.inlineOpen === true || visibility?.popoverOpen === true;
+      const shouldDock =
+        panelVisible &&
+        (activeSurface?.kind === "file" ||
+          activeSurface?.kind === "files" ||
+          hasDockedSideChats(input.threadRef));
+      void begin(shouldDock ? { draft, dockLabel: m(msg("Side chat")) } : { draft });
       return true;
     }),
     openWithReviewComment: useStableCallback((reviewComment: ReviewCommentContext) => {
       if (!input.threadRef || pendingRef.current) return false;
-      void begin({ reviewComment });
+      const fileName = reviewComment.filePath.split(/[\\/]/).at(-1) || reviewComment.filePath;
+      const dockLabel = reviewComment.rangeLabel
+        ? `${fileName} (${reviewComment.rangeLabel})`
+        : fileName;
+      void begin({ reviewComment, dockLabel });
       return true;
     }),
   };
