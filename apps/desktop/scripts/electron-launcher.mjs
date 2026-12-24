@@ -15,10 +15,10 @@ const devBundleIdSuffix = NodePath.basename(repoRoot)
   .replaceAll(/[^a-z0-9]+/g, "");
 const APP_DISPLAY_NAME = isDevelopment ? "Garden (Dev)" : "Garden";
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
-  : "com.t3tools.t3code";
+  ? `com.frederickrohn.garden.dev.${devBundleIdSuffix || "local"}`
+  : "com.frederickrohn.garden";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
-const LAUNCHER_VERSION = 23;
+const LAUNCHER_VERSION = 24;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
