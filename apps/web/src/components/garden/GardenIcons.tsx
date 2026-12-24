@@ -19,6 +19,12 @@ const GARDEN_PALETTE: Readonly<Record<string, string>> = {
   d: "#442B1F",
   m: "#805840",
   k: "#68747E",
+  C: "#FAF3E6",
+  c: "#E2D5BE",
+  t: "#9E402A",
+  y: "#F7D97E",
+  A: "#C48928",
+  z: "#68747E",
 };
 
 interface PixelRect {
@@ -197,6 +203,190 @@ export function GardenSproutIcon(props: SVGProps<SVGSVGElement>) {
 
 export function GardenWateringCanIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={WATERING_CAN_RECTS} {...props} />;
+}
+
+const SHEARS_RECTS = compileGrid([
+  "................",
+  "...OO......OO...",
+  "..OSSOO..OOSSO..",
+  "..OSsSO..OSsSO..",
+  "...OSsSOOSsSO...",
+  "....OSssSsSO....",
+  ".....OOkskO.....",
+  "......OOkO......",
+  ".....OOTTOO.....",
+  "....OTtOOTtO....",
+  "...OTtO..OTtO...",
+  "..OTtO....OTtO..",
+  "..OTO......OTO..",
+  "..OO........OO..",
+  "................",
+  "................",
+]);
+
+const SEED_PACKET_RECTS = compileGrid([
+  "................",
+  "...OOOOOOOOOO...",
+  "..OCCCCCCCCCCO..",
+  "..OCGGGGGGGGCO..",
+  "..OCCCCCCCCCCO..",
+  "..OCCgGCCCgGCO..",
+  "..OCCGGGCGGCCO..",
+  "..OCCCCGGCCCCO..",
+  "..OCCCCGGCCCCO..",
+  "..OCCCCGGCCCCO..",
+  "..OCCCDDDDCCCO..",
+  "..OCCDDDDDDCCO..",
+  "..OCCCCCCCCCCO..",
+  "..OccccccccccO..",
+  "...OOOOOOOOOO...",
+  "................",
+]);
+
+const WILTED_LEAF_RECTS = compileGrid([
+  "................",
+  ".......OOO......",
+  ".....OOAAAO.....",
+  "....OAAYYAAO....",
+  "...OAAOAAYYAO...",
+  "...OAO.OAAYYO...",
+  "...OO...OAAYO...",
+  "........OAAAO...",
+  ".......OAAAO....",
+  "......OAAAO.....",
+  ".....OADDO......",
+  "....OADDO.......",
+  "....OADO........",
+  ".....OO.........",
+  "................",
+  "................",
+]);
+
+const LADYBUG_RECTS = compileGrid([
+  "................",
+  "....O......O....",
+  ".....O.OO.O.....",
+  ".....OOOOOO.....",
+  "...OORrOOrROO...",
+  "..OORROOORRRRO..",
+  ".OORrROOORrRROO.",
+  ".OORROOOORORROO.",
+  "..OORROOORRRRO..",
+  ".OORORROORrRROO.",
+  "..OORROOORRRRO..",
+  "...OORROORROO...",
+  "....OOROOORO....",
+  ".....OOOOOO.....",
+  "................",
+  "................",
+]);
+
+const SIGNPOST_RECTS = compileGrid([
+  "......OOO.......",
+  ".....ObbBO......",
+  "..OOOOOOOOOOO...",
+  ".ObbbbbbbbbbBO..",
+  ".ObBbbbbbbbBBO..",
+  "..OOOOOOOOOOO...",
+  ".....ObbBO......",
+  "...OOOOOOOOOOO..",
+  "..ObbbbbbbbbbBO.",
+  "..ObbbbbbbbbBBO.",
+  "...OOOOOOOOOOO..",
+  ".....ObbBO......",
+  "....gObbBOg.....",
+  "...gGObbBOGg....",
+  "..OODDDDDDDDOO..",
+  "...OOOOOOOOOO...",
+]);
+
+const WHEELBARROW_RECTS = compileGrid([
+  "................",
+  "................",
+  "............OO..",
+  "...........ObBO.",
+  "..OOOOOOOOObBO..",
+  ".OGggGGGGGObO...",
+  ".OGGGGGGGGOO....",
+  "..OGGGGGEEO.....",
+  "...OEEEEEO......",
+  "....OOOOOOO.....",
+  "...OOsSO..OBO...",
+  "..OsSOOsO.OBO...",
+  "..OsSOOsO..OO...",
+  "...OOsSO........",
+  "....OOO.........",
+  "................",
+]);
+
+const TERRACOTTA_POT_RECTS = compileGrid([
+  "................",
+  "................",
+  "................",
+  "....OOOOOOOO....",
+  "...ODDDDDDDDO...",
+  "..OOOOOOOOOOOO..",
+  "..OTTTTTTTTTtO..",
+  "..OTTTTTTTTTtO..",
+  "...OOTTTTTtOO...",
+  "...OTTTTTTTtO...",
+  "...OTTTTTTTtO...",
+  "....OTTTTTtO....",
+  "....OTTTTTtO....",
+  ".....OOOOOO.....",
+  "................",
+  "................",
+]);
+
+const LANTERN_RECTS = compileGrid([
+  "......OOOO......",
+  ".....O....O.....",
+  "....OOOOOOOO....",
+  "...OzzzzzzzzO...",
+  "....OOOOOOOO....",
+  "....OzYYYYzO....",
+  "....OzYyyYzO....",
+  "....OzYyyYzO....",
+  "....OzYyyYzO....",
+  "....OzYYYYzO....",
+  "....OOOOOOOO....",
+  "...OzzzzzzzzO...",
+  "....OOOOOOOO....",
+  "................",
+  "................",
+  "................",
+]);
+
+export function GardenShearsIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={SHEARS_RECTS} {...props} />;
+}
+
+export function GardenSeedPacketIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={SEED_PACKET_RECTS} {...props} />;
+}
+
+export function GardenWiltedLeafIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={WILTED_LEAF_RECTS} {...props} />;
+}
+
+export function GardenLadybugIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={LADYBUG_RECTS} {...props} />;
+}
+
+export function GardenSignpostIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={SIGNPOST_RECTS} {...props} />;
+}
+
+export function GardenWheelbarrowIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={WHEELBARROW_RECTS} {...props} />;
+}
+
+export function GardenPotIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={TERRACOTTA_POT_RECTS} {...props} />;
+}
+
+export function GardenLanternIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={LANTERN_RECTS} {...props} />;
 }
 
 const DIGGING_TROWEL_FRAMES: ReadonlyArray<{
