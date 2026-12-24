@@ -3,6 +3,8 @@ import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   DownloadIcon,
   CopyIcon,
   CheckIcon,
@@ -147,6 +149,7 @@ import {
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import { DefinitionPickerPopover, useGoToDefinition } from "./useGoToDefinition";
+import { useCodeFolding } from "./useCodeFolding";
 import { useGitGutterDiff } from "./useGitGutterDiff";
 import {
   type FileLineSelectionRange,
@@ -2037,11 +2040,27 @@ function FilePreviewPanelContent({
       !renderMermaid,
     ),
   });
+  const codeFolding = useCodeFolding({
+    fileKey: `${environmentId}:${cwd}:${relativePath ?? ""}`,
+    contents: file.data?.contents ?? "",
+    enabled: Boolean(
+      canReadFiles &&
+      relativePath &&
+      !attachment &&
+      !isFolder &&
+      !showsKeptDocument &&
+      file.data &&
+      !renderMarkdown &&
+      !renderTable &&
+      !renderMermaid,
+    ),
+  });
   const handleSourcePostRender =
     (scroller: "virtualizer" | "codeView"): FilePostRender =>
     (fileContainer, instance, phase) => {
       fileLineReveal(scroller)(fileContainer, instance, phase);
       gitGutter.applyToContainer(fileContainer, phase);
+      codeFolding.applyToContainer(fileContainer, phase);
     };
 
   if (attachment === undefined && !canReadFiles) {
@@ -2123,6 +2142,38 @@ function FilePreviewPanelContent({
               compact
               fileManagerAction={fileManagerAction}
             />
+          ) : null}
+          {showsRawText && codeFolding.hasFoldableRegions ? (
+            <>
+              {codeFolding.foldedCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={codeFolding.unfoldAll}
+                  className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-2xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <T>
+                    <Var>{codeFolding.foldedCount}</Var> folded
+                  </T>
+                </button>
+              ) : null}
+              <FileSurfaceAction
+                label={
+                  codeFolding.foldedCount > 0
+                    ? gt`Unfold all sections (Ctrl+0)`
+                    : gt`Fold top-level sections (Ctrl+1)`
+                }
+                pressed={codeFolding.foldedCount > 0}
+                onPress={
+                  codeFolding.foldedCount > 0 ? codeFolding.unfoldAll : codeFolding.foldTopLevel
+                }
+              >
+                {codeFolding.foldedCount > 0 ? (
+                  <ChevronsUpDownIcon className="size-3.5" />
+                ) : (
+                  <ChevronsDownUpIcon className="size-3.5" />
+                )}
+              </FileSurfaceAction>
+            </>
           ) : null}
           {showsRawText ? (
             <FileSurfaceAction
@@ -2268,6 +2319,9 @@ function FilePreviewPanelContent({
         <div
           onPointerDownCapture={(event) => {
             goToDefinition.handlePointerOrMouseDownCapture(event);
+            if (!event.defaultPrevented) {
+              codeFolding.handlePointerDownCapture(event);
+            }
             if (
               !event.defaultPrevented &&
               revealLine !== null &&
