@@ -15,6 +15,10 @@ const GARDEN_PALETTE: Readonly<Record<string, string>> = {
   S: "#B8C4CC",
   s: "#7D8B96",
   D: "#5C3D2E",
+  E: "#345C41",
+  d: "#442B1F",
+  m: "#805840",
+  k: "#68747E",
 };
 
 interface PixelRect {
@@ -193,4 +197,138 @@ export function GardenSproutIcon(props: SVGProps<SVGSVGElement>) {
 
 export function GardenWateringCanIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={WATERING_CAN_RECTS} {...props} />;
+}
+
+const DIGGING_TROWEL_FRAMES: ReadonlyArray<{
+  readonly id: string;
+  readonly rects: ReadonlyArray<PixelRect>;
+}> = [
+  {
+    id: "f0",
+    rects: compileGrid([
+      "...............OO.",
+      "..............ObBO",
+      ".............ObbBO",
+      "............ObbBO.",
+      "...........ObbBO..",
+      "..........OOBOO...",
+      ".........OskO.....",
+      "........OsSO......",
+      "..OO...OsSSO..OO..",
+      ".OggO..OSSkO.OggO.",
+      "..OGGO.OsSkO.OGGO.",
+      "...OEO..OsO...OGO.",
+      "....OG...O....OGO.",
+      "...OODDDDDDDDDGOO.",
+      "..ODmmDDmDDDDmDDO.",
+      ".ODmDDDDmDDDDDmDO.",
+      "..OddddddddddddO..",
+      "...OOOOOOOOOOOO...",
+    ]),
+  },
+  {
+    id: "f1",
+    rects: compileGrid([
+      "..................",
+      "..............OO..",
+      ".............ObBO.",
+      "............ObbBO.",
+      "...........ObbBO..",
+      "..........ObbBO...",
+      ".........OOBOO....",
+      "........OskO......",
+      "..OO...OsSO...OO..",
+      ".OggO.OsSSO..OggO.",
+      "..OGGOOSSkO..OGGO.",
+      "...OEOSsSkO...OGO.",
+      "....OGOsKO.d..OGO.",
+      "...OODDkO.OmdDGOO.",
+      "..ODmmDDmDDDDmDDO.",
+      ".ODmDDDDmDDDDDmDO.",
+      "..OddddddddddddO..",
+      "...OOOOOOOOOOOO...",
+    ]),
+  },
+  {
+    id: "f2",
+    rects: compileGrid([
+      "..............OO..",
+      ".............ObBO.",
+      "............ObbBO.",
+      "...........ObbBO..",
+      "..........ObbBO...",
+      ".........OOBOO....",
+      "........OskO..d...",
+      "..OO...OsSO.......",
+      ".OggO.OsSSO..m.OO.",
+      "..OGGOOSSkO...OggO",
+      "...OEOSsSkO...OGGO",
+      "....OGOsO......OGO",
+      "....OG.O....d..OGO",
+      "...OODDDDDDDDDGOO.",
+      "..ODmmDDmDDDDmDDO.",
+      ".ODmDDDDmDDDDDmDO.",
+      "..OddddddddddddO..",
+      "...OOOOOOOOOOOO...",
+    ]),
+  },
+  {
+    id: "f3",
+    rects: compileGrid([
+      "...............OO.",
+      "..............ObBO",
+      ".............ObbBO",
+      "............ObbBO.",
+      "...........ObbBO..",
+      "..........OOBOO...",
+      ".........OskO.....",
+      "..OO....OsSO..OO..",
+      ".OggO..OsSSO.OggO.",
+      "..OGGO.OSSkO.OGGO.",
+      "...OEO.OsSkO..OGO.",
+      "....OG..OsO...OGO.",
+      "....OG...O....OGO.",
+      "...OODDDDDDDDDGOO.",
+      "..ODmmDDmDDDDmDDO.",
+      ".ODmDDDDmDDDDDmDO.",
+      "..OddddddddddddO..",
+      "...OOOOOOOOOOOO...",
+    ]),
+  },
+];
+
+const DIGGING_KEYFRAMES_CSS = `
+@keyframes garden-dig-f0{0%,24.99%{opacity:1}25%,100%{opacity:0}}
+@keyframes garden-dig-f1{0%,24.99%{opacity:0}25%,49.99%{opacity:1}50%,100%{opacity:0}}
+@keyframes garden-dig-f2{0%,49.99%{opacity:0}50%,74.99%{opacity:1}75%,100%{opacity:0}}
+@keyframes garden-dig-f3{0%,74.99%{opacity:0}75%,100%{opacity:1}}
+@media (prefers-reduced-motion: reduce){[data-garden-dig]{animation:none!important}[data-garden-dig="f0"]{opacity:1}[data-garden-dig="f1"],[data-garden-dig="f2"],[data-garden-dig="f3"]{opacity:0}}
+`;
+
+export function GardenDiggingAnimation(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 18 18" shapeRendering="crispEdges" {...props}>
+      <style>{DIGGING_KEYFRAMES_CSS}</style>
+      {DIGGING_TROWEL_FRAMES.map((frame) => (
+        <g
+          key={frame.id}
+          data-garden-dig={frame.id}
+          style={{
+            animation: `garden-dig-${frame.id} 0.96s steps(1) infinite`,
+          }}
+        >
+          {frame.rects.map((rect) => (
+            <rect
+              key={`${rect.x}:${rect.y}`}
+              x={rect.x}
+              y={rect.y}
+              width={1}
+              height={1}
+              fill={rect.fill}
+            />
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
 }

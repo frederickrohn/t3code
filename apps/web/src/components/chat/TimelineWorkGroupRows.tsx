@@ -69,6 +69,7 @@ import {
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
+import { GardenDiggingAnimation } from "../garden/GardenIcons";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
@@ -422,9 +423,10 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       <div
         className={cn(
           "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",
-          agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
+          agents ? "min-h-6 items-center" : "h-6 items-center px-1",
         )}
       >
+        <GardenDiggingAnimation className="size-4 shrink-0" aria-hidden="true" />
         {agents ? (
           <WorkDisclosure
             label={label}
