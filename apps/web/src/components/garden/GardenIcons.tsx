@@ -71,44 +71,6 @@ const TOMATO_PLANT_RECTS = compileGrid([
   "....OOOOOOOO....",
 ]);
 
-const GARDEN_HUT_RECTS = compileGrid([
-  "................",
-  "..OOOOO.........",
-  ".OTTTTTTOOO.....",
-  "OTtTTTTTTTtOOOO.",
-  "OOOOOOOOOOtTTTtO",
-  ".OBbBwwwwwwOOOOO",
-  ".OBbwwgGwwwBwBO.",
-  ".OBbwgGGgwwswBO.",
-  ".OBbwwrTTwsSwBO.",
-  ".OBbwwTtTwwswBO.",
-  ".OBddddddddddBO.",
-  ".OBbbbbbbbbbbBO.",
-  ".OBBddddddddBBO.",
-  ".gBBDDDDDDDDBBg.",
-  "ODDDDDDDDDDDDDDO",
-  ".OOOOOOOOOOOOOO.",
-]);
-
-const GARDENER_RECTS = compileGrid([
-  "....OOOOOO......",
-  "...OyYYYYAO.....",
-  "...OTTTTTtO.....",
-  ".OOyYYYYYYAOO...",
-  "OyYAYYAYYAYYAO..",
-  ".OOOBbbbbBOOO...",
-  "...OFOFFOFO.....",
-  "...OFFFFFFO.....",
-  "...OOFFFFOO.....",
-  "..OCGCCCCGCO....",
-  "..OCYGGGGYCO....",
-  "..OFOGGGGEFO....",
-  "...OGGGGGEO.....",
-  "...OGGOOGEO.....",
-  "..OBBDOOBBDO....",
-  "...OOO..OOO.....",
-]);
-
 const MINI_TROWEL_RECTS = compileGrid([
   "...........OOO..",
   "..........ObbO..",
@@ -188,18 +150,6 @@ function PixelSprite({
 
 export function GardenTomatoIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={TOMATO_PLANT_RECTS} {...props} />;
-}
-
-export function GardenHutIcon(props: SVGProps<SVGSVGElement>) {
-  return <PixelSprite rects={GARDEN_HUT_RECTS} {...props} />;
-}
-
-export function GardenShedIcon(props: SVGProps<SVGSVGElement>) {
-  return <PixelSprite rects={GARDEN_HUT_RECTS} {...props} />;
-}
-
-export function GardenGardenerIcon(props: SVGProps<SVGSVGElement>) {
-  return <PixelSprite rects={GARDENER_RECTS} {...props} />;
 }
 
 export function GardenTrowelIcon(props: SVGProps<SVGSVGElement>) {
@@ -417,31 +367,8 @@ const DEWDROP_RECTS = compileGrid([
   "................",
 ]);
 
-const FROG_RECTS = compileGrid([
-  "................",
-  "................",
-  "................",
-  "....OOO..OOO....",
-  "...OgWO..OgWO...",
-  "...OgOO..OgOO...",
-  "..OOgGGGGGGgOO..",
-  ".OgGGGGGGGGGGgO.",
-  ".OGGGOOOOOOGGGO.",
-  ".OGGCCCCCCCCGGO.",
-  ".OECCCCCCCCCCEO.",
-  "..OOECCCCCCEOO..",
-  ".OgEOOEEEEOOEgO.",
-  ".OGGO......OGGO.",
-  "..OO........OO..",
-  "................",
-]);
-
 export function GardenDewdropIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={DEWDROP_RECTS} {...props} />;
-}
-
-export function GardenFrogIcon(props: SVGProps<SVGSVGElement>) {
-  return <PixelSprite rects={FROG_RECTS} {...props} />;
 }
 
 const DIGGING_TROWEL_FRAMES: ReadonlyArray<{
