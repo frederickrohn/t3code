@@ -440,8 +440,31 @@ const DEWDROP_RECTS = compileGrid([
   "................",
 ]);
 
+const FROG_RECTS = compileGrid([
+  "................",
+  "................",
+  "................",
+  "....OOO..OOO....",
+  "...OgWO..OgWO...",
+  "...OgOO..OgOO...",
+  "..OOgGGGGGGgOO..",
+  ".OgGGGGGGGGGGgO.",
+  ".OGGGOOOOOOGGGO.",
+  ".OGGCCCCCCCCGGO.",
+  ".OECCCCCCCCCCEO.",
+  "..OOECCCCCCEOO..",
+  ".OgEOOEEEEOOEgO.",
+  ".OGGO......OGGO.",
+  "..OO........OO..",
+  "................",
+]);
+
 export function GardenDewdropIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={DEWDROP_RECTS} {...props} />;
+}
+
+export function GardenFrogIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={FROG_RECTS} {...props} />;
 }
 
 const DIGGING_TROWEL_FRAMES: ReadonlyArray<{
