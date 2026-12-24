@@ -2,7 +2,12 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { MessagesSquareIcon, XIcon } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useRef, useSyncExternalStore } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import type { ThreadSurface } from "../../rightPanelStore";
@@ -125,10 +130,51 @@ export function SideChatDockPanel(props: {
     () => EMPTY_DOCK_STATE,
   );
   const draggingRef = useRef(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const activeTab =
+    state.tabs.length > 0
+      ? (state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0]!)
+      : null;
+  const activeTabId = activeTab?.id ?? null;
 
-  if (state.tabs.length === 0) return null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the newly opened/selected docked side chat composer once TipTap mounts
+  useEffect(() => {
+    if (!activeTabId) return;
+    const dockElement = dockRef.current;
+    if (!dockElement) return;
 
-  const activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0]!;
+    const focusComposer = (): boolean => {
+      const editable = dockElement.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (!editable) return false;
+      editable.focus();
+      return true;
+    };
+
+    let observer: MutationObserver | null = null;
+    const frameId = requestAnimationFrame(() => {
+      if (focusComposer()) return;
+      observer = new MutationObserver(() => {
+        if (focusComposer()) {
+          observer?.disconnect();
+          observer = null;
+        }
+      });
+      observer.observe(dockElement, { childList: true, subtree: true });
+    });
+
+    const timeoutId = setTimeout(() => {
+      observer?.disconnect();
+      observer = null;
+    }, 2500);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      clearTimeout(timeoutId);
+      observer?.disconnect();
+    };
+  }, [activeTabId]);
+
+  if (!activeTab) return null;
   const activeSurface: ThreadSurface = {
     id: activeTab.id,
     kind: "thread",
@@ -160,6 +206,7 @@ export function SideChatDockPanel(props: {
 
   return (
     <div
+      ref={dockRef}
       style={{ height: `${state.heightPercent}%` }}
       className="flex min-h-40 shrink-0 flex-col border-t border-border bg-background"
       data-side-chat-dock=""
