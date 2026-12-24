@@ -27,6 +27,9 @@ const GARDEN_PALETTE: Readonly<Record<string, string>> = {
   z: "#68747E",
   F: "#F2C49B",
   w: "#7E5638",
+  U: "#5AA3D0",
+  u: "#A6D8F4",
+  V: "#3B7CA8",
 };
 
 interface PixelRect {
@@ -416,6 +419,29 @@ export function GardenPotIcon(props: SVGProps<SVGSVGElement>) {
 
 export function GardenLanternIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={LANTERN_RECTS} {...props} />;
+}
+
+const DEWDROP_RECTS = compileGrid([
+  "................",
+  ".......OO.......",
+  "......OuuO......",
+  ".....OuUUO......",
+  "....OuUUUUO.....",
+  "...OuWUUUUUO....",
+  "...OuWUUUUUO....",
+  "..OuUUUUUUUVO...",
+  "..OUUUUUUUUVO...",
+  "..OUUUUUUUUVO...",
+  "..OVUUUUUUVVO...",
+  "...OVVVVVVVO....",
+  "....OOVVVOO.....",
+  "......OOOO......",
+  "................",
+  "................",
+]);
+
+export function GardenDewdropIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={DEWDROP_RECTS} {...props} />;
 }
 
 const DIGGING_TROWEL_FRAMES: ReadonlyArray<{
