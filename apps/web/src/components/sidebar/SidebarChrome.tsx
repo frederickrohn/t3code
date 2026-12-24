@@ -17,6 +17,7 @@ import {
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
+import { GardenTomatoIcon } from "../garden/GardenIcons";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -196,19 +197,11 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <span className="shrink-0 font-semibold">
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tracking-tight">
+      <GardenTomatoIcon aria-hidden="true" className="size-4 shrink-0" />
+      <span className={cn("truncate font-semibold", onBackdrop ? "text-white" : "text-foreground")}>
         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- custom product name */}
-        {"Crafting"}
-      </span>
-      <span
-        className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
-        )}
-      >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- custom product name */}
-        {"Table"}
+        {"Garden"}
       </span>
     </span>
   );
