@@ -109,25 +109,6 @@ const GARDENER_RECTS = compileGrid([
   "...OOO..OOO.....",
 ]);
 
-const FLOWER_RECTS = compileGrid([
-  "......OOOO......",
-  ".....OPPPPO.....",
-  "...OOOPPPPOOO...",
-  "..OPPPOYYOPPPO..",
-  "..OPPPYYYYPPPO..",
-  "...OOOPYYPOOO...",
-  "....OPPPPPPO....",
-  ".....OOGGOO.....",
-  "...OO..GO..OO...",
-  "..OggO.GO.OggO..",
-  "...OGGOGGOGGO...",
-  ".....OOGGOO.....",
-  "....OTTTTTTO....",
-  ".....OTTTTO.....",
-  ".....OTTTTO.....",
-  "......OOOO......",
-]);
-
 const MINI_TROWEL_RECTS = compileGrid([
   "...........OOO..",
   "..........ObbO..",
@@ -219,10 +200,6 @@ export function GardenShedIcon(props: SVGProps<SVGSVGElement>) {
 
 export function GardenGardenerIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={GARDENER_RECTS} {...props} />;
-}
-
-export function GardenFlowerIcon(props: SVGProps<SVGSVGElement>) {
-  return <PixelSprite rects={FLOWER_RECTS} {...props} />;
 }
 
 export function GardenTrowelIcon(props: SVGProps<SVGSVGElement>) {
