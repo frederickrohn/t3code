@@ -25,6 +25,8 @@ const GARDEN_PALETTE: Readonly<Record<string, string>> = {
   y: "#F7D97E",
   A: "#C48928",
   z: "#68747E",
+  F: "#F2C49B",
+  w: "#7E5638",
 };
 
 interface PixelRect {
@@ -67,22 +69,41 @@ const TOMATO_PLANT_RECTS = compileGrid([
 ]);
 
 const GARDEN_HUT_RECTS = compileGrid([
-  "......OOOO......",
-  "....OOTTTTOO....",
-  "...OTTTTTTTTO...",
-  "..OTTTTTTTTTTO..",
-  ".OOTTTTTTTTTTOO.",
-  "..ObbbbbbbbbbO..",
-  "..ObOObbbbWWbO..",
-  "..ObODbbbbWWbO..",
-  "..ObODbbbbbbbO..",
-  "..ObODbbbbbbbO..",
-  "..ObbbbbbbbbbO..",
-  ".gOOOOOOOOOOOOg.",
-  ".GggDGDgDGDggGG.",
+  "................",
+  "..OOOOO.........",
+  ".OTTTTTTOOO.....",
+  "OTtTTTTTTTtOOOO.",
+  "OOOOOOOOOOtTTTtO",
+  ".OBbBwwwwwwOOOOO",
+  ".OBbwwgGwwwBwBO.",
+  ".OBbwgGGgwOsOBO.",
+  ".OBbwOrTTOsSOBO.",
+  ".OBbwOTtTOOsOBO.",
+  ".OBOOOOOOOOOOBO.",
+  ".OBbbbbbbbbbbBO.",
+  ".OBBddddddddBBO.",
+  ".gBBDDDDDDDDBBg.",
   "ODDDDDDDDDDDDDDO",
   ".OOOOOOOOOOOOOO.",
-  "................",
+]);
+
+const GARDENER_RECTS = compileGrid([
+  "....OOOOOO......",
+  "...OyYYYYAO.....",
+  "...OTTTTTtO.....",
+  ".OOyYYYYYYAOO...",
+  "OyYAYYAYYAYYAO..",
+  ".OOOBbbbbBOOOO..",
+  "...OFOFFOFOgOgO.",
+  "...OFFFFFFOgGgO.",
+  "...OOFFFFOOOGO..",
+  "..OCGCCCCGCOGO..",
+  "..OCYGGGGYCFFO..",
+  "..OFOGGGGEOOO...",
+  "...OGGGGGEO.....",
+  "...OGGOOGEO.....",
+  "..OBBDOOBBDO....",
+  "...OOO..OOO.....",
 ]);
 
 const FLOWER_RECTS = compileGrid([
@@ -187,6 +208,14 @@ export function GardenTomatoIcon(props: SVGProps<SVGSVGElement>) {
 
 export function GardenHutIcon(props: SVGProps<SVGSVGElement>) {
   return <PixelSprite rects={GARDEN_HUT_RECTS} {...props} />;
+}
+
+export function GardenShedIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={GARDEN_HUT_RECTS} {...props} />;
+}
+
+export function GardenGardenerIcon(props: SVGProps<SVGSVGElement>) {
+  return <PixelSprite rects={GARDENER_RECTS} {...props} />;
 }
 
 export function GardenFlowerIcon(props: SVGProps<SVGSVGElement>) {
