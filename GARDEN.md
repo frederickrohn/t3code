@@ -29,3 +29,12 @@ git fetch upstream
 git merge upstream/main
 pnpm install --frozen-lockfile && pnpm build:desktop
 ```
+
+## Contributing guidelines (for humans & agents)
+
+- **Keep `main` untouched:** Do all Garden work on `feat/lsp-go-to-definition` so `main` stays a clean mirror of `upstream/main`.
+- **Keep upstream diffs tiny:** Put new features in standalone files (`apps/server/src/lsp/*`, `apps/web/src/components/garden/*`, `apps/web/src/components/files/use*.ts`, `SideChatDock.tsx`) and keep edits to existing T3 Code files to minimal hook points so weekly upstream merges stay conflict-free.
+- **Never touch `statev2.sqlite` schema:** Store fork-only state in separate local files (like `trace-history.sqlite`) so you can safely switch back and forth with official `T3 Code.app`.
+- **Avoid new npm dependencies:** Prefer Node built-ins (`node:sqlite`, `node:child_process`) and existing local binaries (`tsserver.js`, local Pyright) so `package.json` and `pnpm-lock.yaml` stay untouched.
+- **Garden pixel-art style:** Flat square pixels only (`shapeRendering="crispEdges"`), zero gradients, zero soft shadows, 1px `#1F2421` outer outline, matching `GardenTomatoIcon` in `apps/web/src/components/garden/GardenIcons.tsx`.
+- **Verify before pushing:** Run `pnpm fmt`, `pnpm exec effect-tsgo vp check`, relevant unit tests (`pnpm --filter t3 exec vp test run ...`), and `pnpm build:desktop`. Note that this repo enforces React Compiler + `oxlint` rules (no manual `useMemo`/`useCallback`, no array-index React keys, no custom non-Tailwind class names in `className`).
