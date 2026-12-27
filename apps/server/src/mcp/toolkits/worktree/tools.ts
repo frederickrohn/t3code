@@ -88,7 +88,7 @@ const WorktreeListTool = Tool.make("t3_worktree_list", {
   .annotate(Tool.Destructive, false);
 const WorktreeAttachTool = Tool.make("t3_worktree_attach", {
   description:
-    "Attach THIS thread to an existing local git worktree (or back to the main project root) belonging to the SAME repository, without creating a duplicate worktree or modifying files. Call last in your turn when the user asks to switch this chat to an existing worktree directory (e.g. one created by worktree.py). If the user asks how to move a thread manually in the app UI, guide them to right-click the thread in the sidebar (or click ⋯) -> 'Move to project…' or drag-and-drop it onto a project; and to make chat file links open in the right panel instead of a popup, tell them to set Settings -> Chat -> Open file links in -> Panel.",
+    "Attach THIS thread to an existing local git worktree (or back to the main project root) belonging to the SAME repository, without creating a duplicate worktree or modifying files. Call last in your turn when the user asks to switch this chat to an existing worktree directory (e.g. one created via git worktree). If the user asks how to move a thread manually in the app UI, guide them to right-click the thread in the sidebar (or click ⋯) -> 'Move to project…' or drag-and-drop it onto a project; and to make chat file links open in the right panel instead of a popup, tell them to set Settings -> Chat -> Open file links in -> Panel.",
   parameters: Schema.Struct({
     path: TrimmedNonEmptyString,
     continuationPrompt: Schema.optional(TrimmedNonEmptyString),
