@@ -214,14 +214,22 @@ function findPyrightCommand(): { readonly command: string; readonly args: string
 
 function findPythonProjectRoot(filePath: string, cwd: string): string {
   const startDirectory = NodePath.dirname(filePath);
-  const found = findNearestAncestorWithAny(startDirectory, cwd, [
+  // Stop at the file's own git root when the file lives in another worktree outside `cwd`.
+  const gitRoot = findNearestAncestorWithAny(startDirectory, NodePath.parse(startDirectory).root, [
+    ".git",
+  ]);
+  const stopDirectory = gitRoot ?? cwd;
+  const found = findNearestAncestorWithAny(startDirectory, stopDirectory, [
     "pyrightconfig.json",
     "pyproject.toml",
     "setup.py",
+    "requirements.txt",
+    "Pipfile",
+    ".python-version",
     ".venv",
     "venv",
   ]);
-  return found ?? NodePath.resolve(cwd);
+  return found ?? gitRoot ?? NodePath.resolve(cwd);
 }
 
 function findPythonExecutable(projectRoot: string, cwd: string): string | null {
@@ -246,12 +254,16 @@ function findPythonExecutable(projectRoot: string, cwd: string): string | null {
 
 function findTypeScriptProjectRoot(filePath: string, cwd: string): string {
   const startDirectory = NodePath.dirname(filePath);
-  const found = findNearestAncestorWithAny(startDirectory, cwd, [
+  const gitRoot = findNearestAncestorWithAny(startDirectory, NodePath.parse(startDirectory).root, [
+    ".git",
+  ]);
+  const stopDirectory = gitRoot ?? cwd;
+  const found = findNearestAncestorWithAny(startDirectory, stopDirectory, [
     "tsconfig.json",
     "jsconfig.json",
     "package.json",
   ]);
-  return found ?? NodePath.resolve(cwd);
+  return found ?? gitRoot ?? NodePath.resolve(cwd);
 }
 
 class ContentLengthMessageReader {
