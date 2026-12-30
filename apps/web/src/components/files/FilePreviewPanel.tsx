@@ -2246,7 +2246,7 @@ function FilePreviewPanelContent({
           ) : null}
           {/* Document previews render their actions here instead of a second header row. */}
           <div ref={setDocumentActionsSlot} className="contents" />
-          {!isHostFile && previewPath !== null ? (
+          {attachment === undefined && previewPath !== null ? (
             <FileSurfaceAction
               label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
               pressed={explorerOpen}
@@ -2618,7 +2618,9 @@ function FilePreviewPanelContent({
                 hostFolder={hostFolderPath !== null}
                 selectedPath={
                   hostFolderPath === null
-                    ? relativePath
+                    ? isHostFile
+                      ? null
+                      : relativePath
                     : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)
                 }
                 selectedPathRevealId={revealRequestId}
