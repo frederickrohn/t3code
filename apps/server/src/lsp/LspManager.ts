@@ -236,9 +236,61 @@ function findPythonExecutable(projectRoot: string, cwd: string): string | null {
   const venvRelativePaths = [
     NodePath.join(".venv", "bin", "python"),
     NodePath.join("venv", "bin", "python"),
+    NodePath.join("env", "bin", "python"),
     NodePath.join(".venv", "Scripts", "python.exe"),
     NodePath.join("venv", "Scripts", "python.exe"),
+    NodePath.join("env", "Scripts", "python.exe"),
   ];
+
+  // Check pyenv virtualenvs matching the project folder name (e.g. `knowstory-ai-3.11`) or `.python-version`.
+  const pyenvVersionsDir = NodePath.join(NodeOS.homedir(), ".pyenv", "versions");
+  if (NodeFS.existsSync(pyenvVersionsDir)) {
+    let pyenvEntries: string[] = [];
+    try {
+      pyenvEntries = NodeFS.readdirSync(pyenvVersionsDir);
+    } catch {
+      pyenvEntries = [];
+    }
+
+    const pythonVersionFile = NodePath.join(projectRoot, ".python-version");
+    let pinnedVersion = "";
+    try {
+      pinnedVersion = NodeFS.readFileSync(pythonVersionFile, "utf8").trim();
+    } catch {
+      pinnedVersion = "";
+    }
+
+    // 1. Exact `.python-version` virtualenv name in ~/.pyenv/versions/<name>/bin/python
+    if (pinnedVersion) {
+      const exactPyenv = NodePath.join(pyenvVersionsDir, pinnedVersion, "bin", "python");
+      if (NodeFS.existsSync(exactPyenv)) {
+        return exactPyenv;
+      }
+    }
+
+    // 2. Named pyenv virtualenv matching `<projectFolderName>` (e.g. `knowstory-ai-3.11` for `knowstory-ai`).
+    const folderName = NodePath.basename(projectRoot).toLowerCase();
+    const matchingEnvs = pyenvEntries
+      .filter((entry) => {
+        const lower = entry.toLowerCase();
+        return (
+          lower === folderName ||
+          lower.startsWith(`${folderName}-`) ||
+          lower.startsWith(`${folderName}_`)
+        );
+      })
+      .sort()
+      .reverse();
+    const preferredEnv =
+      (pinnedVersion ? matchingEnvs.find((entry) => entry.includes(pinnedVersion)) : undefined) ??
+      matchingEnvs[0];
+    if (preferredEnv) {
+      const pyenvPython = NodePath.join(pyenvVersionsDir, preferredEnv, "bin", "python");
+      if (NodeFS.existsSync(pyenvPython)) {
+        return pyenvPython;
+      }
+    }
+  }
 
   const rootWithVenv = findNearestAncestorWithAny(projectRoot, cwd, venvRelativePaths);
   if (rootWithVenv) {
@@ -525,8 +577,22 @@ class JsonRpcLspSession implements LspSession {
     const reader = new ContentLengthMessageReader((message) => {
       if (typeof message !== "object" || message === null) return;
       const record = message as Record<string, unknown>;
-      // Respond to server-to-client requests (e.g., workspace/configuration) with empty results.
+      // Respond to server-to-client requests (e.g., workspace/configuration) with the configured pythonPath.
       if (typeof record.method === "string" && record.id !== undefined) {
+        if (record.method === "workspace/configuration") {
+          const params = record.params as
+            | { items?: ReadonlyArray<{ section?: string }> }
+            | undefined;
+          const items = params?.items ?? [];
+          const result = items.map((item) => {
+            if (item.section === "python" && pythonPath) {
+              return { pythonPath };
+            }
+            return {};
+          });
+          this.#writeFrame({ jsonrpc: "2.0", id: record.id, result });
+          return;
+        }
         this.#writeFrame({ jsonrpc: "2.0", id: record.id, result: null });
         return;
       }
