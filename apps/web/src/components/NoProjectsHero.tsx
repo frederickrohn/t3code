@@ -10,6 +10,7 @@ import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
+import { LivingGardenHome } from "./garden/LivingGardenHome";
 
 export function NoProjectsHero() {
   const gt = useGT();
@@ -29,6 +30,7 @@ export function NoProjectsHero() {
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <Empty size="hero" className="flex-1">
           <div className="w-full max-w-lg px-8 py-12">
+            <LivingGardenHome variant="no-projects" />
             <EmptyHeader className="max-w-none">
               <EmptyTitle>
                 <T>What should we work on?</T>
